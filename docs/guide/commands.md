@@ -2,9 +2,9 @@
 
 | Команда | Назначение | Права |
 |---|---|---|
-| `/displaylib open <screen_id> [player] [x y z] [yaw pitch]` | Открыть приватный экран | - |
-| `/displaylib close` | Закрыть свой экран | - |
-| `/displaylib list` | Список загруженных экранов | - |
+| `/displaylib open <screen_id> [player] [x y z] [yaw pitch]` | Открыть приватный экран | `displaylib.command` |
+| `/displaylib close` | Закрыть свой экран | `displaylib.command` |
+| `/displaylib list` | Список загруженных экранов | `displaylib.command` |
 | `/displaylib openpublic <screen_id> <x> <y> <z> [yaw] [pitch]` | Поставить публичный экран в мире; сохраняется и встаёт на место после перезапуска | `displaylib.admin` |
 | `/displaylib closepublic <screen_id>` | Убрать публичный экран (и из сохранённых) | `displaylib.admin` |
 | `/displaylib listpublic` | Список публичных экранов | `displaylib.admin` |
@@ -14,6 +14,8 @@
 | `/displaylib examples` | Выгрузить примеры в папку плагина | `displaylib.admin` |
 
 Алиасы: `/dlib`, `/dl`.
+
+Все варианты команды требуют `displaylib.command` (по умолчанию только операторы). Для административных подкоманд дополнительно нужно `displaylib.admin`; оно включает базовое право. Чтобы дать игроку доступ только к `open`, `close` и `list`, выдайте `displaylib.command` через менеджер прав.
 
 ## Java API для других плагинов
 

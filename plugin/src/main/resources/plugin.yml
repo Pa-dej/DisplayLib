@@ -11,8 +11,15 @@ commands:
     description: Main DisplayLib command
     usage: /displaylib <open|close|list|openpublic|closepublic|listpublic|particle|reload|examples>
     aliases: [dlib, dl]
+    permission: displaylib.command
+    permission-message: §cНет прав доступа
 
 permissions:
+  displaylib.command:
+    description: Access to /displaylib, /dlib and /dl
+    default: op
   displaylib.admin:
     description: Admin permissions for DisplayLib
     default: op
+    children:
+      displaylib.command: true
