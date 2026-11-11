@@ -13,6 +13,7 @@
 plugin/    плагин (Gradle, JDK 21)      - см. plugin/README.md
 web-ui/    редактор экранов (Vite + Vue 3 + Three.js)
 docs/      сайт документации (VitePress)
+mcp/       локальный MCP-сервер (Rust)
 ```
 
 ## Сборка
