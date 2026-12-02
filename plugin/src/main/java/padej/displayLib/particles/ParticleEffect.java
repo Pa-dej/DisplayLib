@@ -4,6 +4,7 @@ import me.padej.jumper.runtime.JTable;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Material;
 import org.bukkit.entity.Display;
+import org.joml.Quaternionf;
 import padej.displayLib.config.HoverAnimation;
 import padej.displayLib.config.JmcValues;
 import padej.displayLib.ui.ScreenSupport;
@@ -100,16 +101,43 @@ public final class ParticleEffect {
      * @param scale    начальный размер (множитель)
      * @param endScale размер к концу жизни, доля начального (0 - исчезает, 1 - не меняется)
      * @param fadeIn   за сколько тиков частица вырастает из 0 до начального размера
-     * @param rotation начальный угол в плоскости частицы
+     * @param rotation начальный угол вокруг axis, градусы
      * @param spin     скорость вращения, градусы за тик
+     * @param axis     ось в локальных координатах частицы
      * @param color    цвет по доле жизни (вместо {@code render.colors}) или {@code null}
      * @param opacity  множитель непрозрачности по доле жизни (TEXT, PIXEL)
      */
     public record Animation(Range scale, double endScale, HoverAnimation.EasingType easing, int fadeIn,
-                            Range rotation, Range spin, ParticleColors.Gradient color, ParticleColors.Curve opacity) {
+                            Range rotation, Range spin, RotationAxis axis, ParticleColors.Gradient color, ParticleColors.Curve opacity) {
+        public Animation(Range scale, double endScale, HoverAnimation.EasingType easing, int fadeIn,
+                         Range rotation, Range spin, ParticleColors.Gradient color, ParticleColors.Curve opacity) {
+            this(scale, endScale, easing, fadeIn, rotation, spin, RotationAxis.Z, color, opacity);
+        }
+
         /** Меняется ли цвет или прозрачность во времени. */
         public boolean animatesColor() {
             return color != null && color.colors().length > 1 || !opacity.isConstantOne() && opacity.values().length > 1;
+        }
+    }
+
+    public record RotationAxis(float x, float y, float z) {
+        public static final RotationAxis Z = new RotationAxis(0, 0, 1);
+
+        public RotationAxis {
+            double length = Math.hypot(Math.hypot(x, y), z);
+            if (length == 0 || !Double.isFinite(length)) {
+                x = 0;
+                y = 0;
+                z = 1;
+            } else {
+                x /= length;
+                y /= length;
+                z /= length;
+            }
+        }
+
+        Quaternionf quaternion(double degrees) {
+            return new Quaternionf().rotationAxis((float) Math.toRadians(degrees), x, y, z);
         }
     }
 
@@ -304,10 +332,12 @@ public final class ParticleEffect {
         Range scale = Range.parse(JmcValues.get(t, "scale"), Range.of(0.3), "animation.scale");
         HoverAnimation.EasingType easing = enumOf(HoverAnimation.EasingType.class, JmcValues.str(t, "easing"),
                 HoverAnimation.EasingType.LINEAR, "animation.easing");
+        float[] axis = JmcValues.floats(t, 3, "axis");
         return new Animation(scale, Math.max(0, num(t, "endScale", 1)), easing,
                 (int) Math.max(0, num(t, "fadeIn", 0)),
                 Range.parse(JmcValues.get(t, "rotation"), Range.ZERO, "animation.rotation"),
                 Range.parse(JmcValues.get(t, "spin"), Range.ZERO, "animation.spin"),
+                axis == null ? RotationAxis.Z : new RotationAxis(axis[0], axis[1], axis[2]),
                 ParticleColors.Gradient.parse(t != null ? JmcValues.get(t, "color", "colors") : null, "animation.color"),
                 ParticleColors.Curve.parse(t != null ? JmcValues.get(t, "opacity") : null, "animation.opacity"));
     }

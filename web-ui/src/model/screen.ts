@@ -73,8 +73,8 @@ export interface Widget {
   scale: Vec3;
   tolerance: Vec2;
   translation: Vec3;
-  /** Поворот в плоскости экрана, градусы; + = против часовой стрелки, вокруг центра виджета. */
-  rotation: number;
+  /** Углы [X, Y, Z] в градусах вокруг центра виджета. */
+  rotation: Vec3;
   /** Ширина переноса TextDisplay, px шрифта (клиент: 200). */
   lineWidth: number;
   tooltip: RichText | null;
@@ -207,7 +207,7 @@ export function defaultWidget(type: WidgetType = 'TEXT_BUTTON'): Widget {
     scale: type === 'TEXT_BUTTON' ? [0.5, 0.5, 0.5] : type === 'SPRITE_BUTTON' ? [2, 2, 1] : [0.25, 0.25, 0.05],
     tolerance: type === 'TEXT_BUTTON' ? [0.1, 0.05] : type === 'SPRITE_BUTTON' ? [0.2, 0.2] : [0.12, 0.12],
     translation: [0, 0, 0],
-    rotation: 0,
+    rotation: [0, 0, 0],
     lineWidth: 200,
     tooltip: null,
     tooltipColor: null,
@@ -248,7 +248,7 @@ export const WIDGET_DEFAULTS = {
   scale: [0.15, 0.15, 0.15] as Vec3,
   tolerance: [0.06, 0.06] as Vec2,
   translation: [0, 0, 0] as Vec3,
-  rotation: 0,
+  rotation: [0, 0, 0] as Vec3,
   lineWidth: 200,
   tooltipColor: [134, 135, 136] as RGB,
   tooltipDelay: 0,

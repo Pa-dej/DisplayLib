@@ -399,8 +399,7 @@ public class ScreenLoader {
         Integer lineWidth = integer(data, "lineWidth", "line_width");
         if (lineWidth != null && lineWidth > 0) widget.setLineWidth(lineWidth);
 
-        Double rotation = number(data, "rotation", "rotate", "angle");
-        if (rotation != null) widget.setRotation(rotation.floatValue());
+        parseWidgetRotation(data, widget);
 
         SoundSpec defClick = new SoundSpec(org.bukkit.Sound.UI_BUTTON_CLICK, 0.5f, 1.0f);
         SoundSpec click = SoundSpec.parse(JmcValues.toJava(get(data, "clickSound", "click_sound", "sound")), defClick, m -> plugin.getLogger().warning(where + ": " + m));
@@ -452,6 +451,16 @@ public class ScreenLoader {
         }
 
         return widget;
+    }
+
+    static void parseWidgetRotation(JTable data, WidgetDefinition widget) {
+        float[] angles = floats(data, 3, "rotation", "rotate", "angle");
+        if (angles != null) {
+            widget.setRotation(angles[0], angles[1], angles[2]);
+        } else {
+            Double roll = number(data, "rotation", "rotate", "angle");
+            if (roll != null) widget.setRotation(roll.floatValue());
+        }
     }
 
     /**
