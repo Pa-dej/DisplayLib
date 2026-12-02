@@ -2,7 +2,9 @@ package padej.displayLib.particles;
 
 import me.padej.jumper.interp.Config;
 import me.padej.jumper.runtime.JTable;
+import org.joml.Vector3f;
 import org.junit.jupiter.api.Test;
+import padej.displayLib.ui.WidgetRotation;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -50,6 +52,31 @@ class ParticleEffectTest {
         assertEquals(59, r.keyframeTicks(), "не больше 59 - предел интерполяции клиента");
         assertEquals(new Range(10, 40), r.motion().lifetime(), "порядок в диапазоне не важен");
         assertEquals(Range.of(0.1), r.motion().speed());
+    }
+
+    @Test
+    void rotatesAboutTheConfiguredAxisAndKeepsTheParticleCentered() {
+        String render = "dyn render = { text: \"*\" };";
+        assertEquals(ParticleEffect.RotationAxis.Z, parse(render).animation().axis());
+        var axis = parse(render + "dyn animation = { axis: [0, 2, 0] };").animation().axis();
+        var center = new Vector3f(0.5f, 0.5f, 0.5f);
+        var t = LiveParticle.transformation(false, new float[]{center.x, center.y, center.z}, 2, axis.quaternion(90));
+        var transformedCenter = center.mul(t.getScale()).rotate(t.getLeftRotation()).add(t.getTranslation());
+        assertEquals(0, transformedCenter.length(), 0.00001);
+        assertEquals(-1, t.getLeftRotation().transform(new Vector3f(1, 0, 0)).z, 0.00001);
+    }
+
+    @Test
+    void samplesAndAppliesIndependentAngularRates() {
+        var animation = parse("""
+                dyn render = { text: "*" };
+                dyn animation = { rotation: [20, [30, 40], 10], spin: [2, -4, 8] };
+                """).animation();
+        assertEquals(new Range(30, 40), animation.rotationXYZ().y());
+        var rotation = animation.sampleRotation(new java.util.Random(1));
+        assertEquals(14, rotation.speedBound(), 0.00001);
+        var expected = new WidgetRotation(4, -8, 16).quaternion(false).mul(rotation.initial());
+        assertEquals(1, Math.abs(rotation.at(2).dot(expected)), 0.00001);
     }
 
     @Test

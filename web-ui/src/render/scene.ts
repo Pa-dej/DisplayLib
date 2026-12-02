@@ -8,13 +8,14 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { TransformControls } from 'three/examples/jsm/controls/TransformControls.js';
 import { ViewHelper } from 'three/examples/jsm/helpers/ViewHelper.js';
-import type { Background, RichText, Screen, Widget } from '../model/screen';
+import type { Background, RichText, Screen, Vec3, Widget } from '../model/screen';
 import { calibration } from './metrics';
 import { buildTextTexture, layout } from './text';
 import { itemTexture } from './items';
 import { computeSnap, type Guide, type Rect } from './snap';
 import { IDENTITY, isIdentity, targetOf, durationMs, easingOf, tweenAt, type HoverDelta, type HoverTween } from './hoverAnim';
 import { planMorph, matchedAt, backgroundAt, type MorphPlan } from './morph';
+import { rotationQuaternion } from './rotation';
 
 export interface SceneCallbacks {
   /** additive - Shift/Ctrl зажат: добавить/убрать из выделения, а не заменить. */
@@ -34,7 +35,7 @@ interface Node {
   /** Видимые габариты в локальных координатах pivot (до масштаба): у текста с прозрачным фоном - сами глифы, иначе фон/текстура. */
   visual: { l: number; r: number; b: number; t: number };
   /** Базовая трансформация pivot (без hover-дельт). */
-  base: { tr: [number, number, number]; scale: [number, number, number]; rotDeg: number; center: [number, number]; item: boolean };
+  base: { tr: Vec3; scale: Vec3; rotation: Vec3; hitCenter: [number, number] };
   hit: THREE.LineSegments | null;
   /** Заблокирован в редакторе: не выбирается кликом и не перетаскивается. */
   locked?: boolean;
@@ -275,7 +276,7 @@ export class ScreenScene {
       n.group.position.copy(this.worldPos(w.position, w.type === 'ITEM_BUTTON' ? calibration.itemDepthOffset : calibration.textDepthOffset));
       n.base.tr = [w.translation[0], w.translation[1], w.translation[2]];
       n.base.scale = [w.scale[0], w.scale[1], w.scale[2]];
-      n.base.rotDeg = w.rotation;
+      n.base.rotation = w.rotation;
       this.applyDelta(n, IDENTITY);
     }
     // fade-out: масштаб → 0
@@ -294,7 +295,9 @@ export class ScreenScene {
     } else if (m.plan.bg.from && m.plan.bg.to && this.bgNode) {
       const b = backgroundAt(m.plan.bg.from, m.plan.bg.to, f);
       this.bgNode.group.position.copy(this.worldPos(b.position, calibration.textDepthOffset));
-      this.bgNode.base.scale = [b.scale[0], b.scale[1], 1]; this.applyDelta(this.bgNode, IDENTITY);
+      this.bgNode.base.rotation = b.rotation;
+      this.bgNode.base.scale = b.scale;
+      this.applyDelta(this.bgNode, IDENTITY);
     } else if (m.plan.bg.from && !m.plan.bg.to && this.bgNode) {
       this.bgNode.base.scale = [m.plan.bg.from.scale[0] * (1 - f), m.plan.bg.from.scale[1] * (1 - f), 1]; this.applyDelta(this.bgNode, IDENTITY);
     } else if (m.bgExtra && m.plan.bg.to) {
@@ -423,13 +426,19 @@ export class ScreenScene {
     const sx = b.scale[0] * d.mul[0], sy = b.scale[1] * d.mul[1];
     const xs = calibration.translationXSign;
     // текст: якорь - низ по центру; базовый поворот плагин делает вокруг центра, сдвигая якорь на c − R·c
-    const hc = b.center[1] * b.scale[1];
-    const a = THREE.MathUtils.degToRad(b.rotDeg);
-    const comp: [number, number] = b.item || b.rotDeg === 0 ? [0, 0] : [hc * Math.sin(a), hc - hc * Math.cos(a)];
-    n.pivot.position.set((b.tr[0] + d.offset[0]) * xs + comp[0] * xs, b.tr[1] + d.offset[1] + comp[1], b.tr[2] + d.offset[2]);
-    n.pivot.scale.set(sx, sy, 1);
-    const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), a);
-    if (d.angle) q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(d.axis[0] * xs, d.axis[1], d.axis[2]).normalize(), THREE.MathUtils.degToRad(d.angle)));
+    const hc = b.hitCenter[1] * b.scale[1];
+    const q = rotationQuaternion(b.rotation);
+    const comp = new THREE.Vector3(0, hc, 0).applyQuaternion(q).negate().add(new THREE.Vector3(0, hc, 0));
+    n.pivot.position.set((b.tr[0] + d.offset[0]) * xs + comp.x, b.tr[1] + d.offset[1] + comp.y, b.tr[2] + d.offset[2] + comp.z);
+    n.pivot.scale.set(sx, sy, b.scale[2] * d.mul[2]);
+    if (n.hit) {
+      n.hit.quaternion.copy(q);
+      n.hit.position.set(b.hitCenter[0] * b.scale[0], 0, 0.002).applyQuaternion(q);
+      n.hit.position.x += b.tr[0] * xs;
+      n.hit.position.y += b.tr[1] + hc;
+      n.hit.position.z += b.tr[2];
+    }
+    q.multiply(d.rotation);
     n.pivot.quaternion.copy(q);
   }
 
@@ -516,7 +525,7 @@ export class ScreenScene {
     const bg = hovered ? w.hoveredBackgroundColor : w.backgroundColor;
     const alpha = hovered ? w.hoveredBackgroundAlpha : w.backgroundAlpha;
     const { texture, layout: L } = buildTextTexture(text, w.alignment, bg, alpha, 4, w.lineWidth, w.shadow);
-    const objectOnly = L.lines.length === 1 && L.lines[0].length > 0 && L.lines[0].every((r) => !!r.sprite);
+    const objectOnly = hasOnlyObjects(L);
     // видимые габариты без фона: одиночный спрайт/голова - 8 px (верх строки), текст - без пустой нижней строки-отступа (l - 1)
     const inkH = objectOnly ? 8 : Math.max(1, L.height - 1);
     return this.textNode(w.uid, texture, L.bgW, L.bgH, w.scale, w.translation, w.position, calibration.textDepthOffset, w.tolerance, true, w.rotation, alpha < 26 ? { width: L.width, height: inkH } : null, objectOnly);
@@ -529,11 +538,11 @@ export class ScreenScene {
     const wBlocks = L.bgW * calibration.px * b.scale[0], hBlocks = L.bgH * calibration.px * b.scale[1];
     const ax = -(b.anchor[0] - 0.5) * wBlocks, ay = -b.anchor[1] * hBlocks;
     const tr: [number, number, number] = [-b.scale[0] / 80 + b.translation[0] + ax, b.translation[1] + ay, b.translation[2]];
-    return this.textNode('__background', texture, L.bgW, L.bgH, b.scale, tr, b.position, calibration.textDepthOffset, null, false);
+    return this.textNode('__background', texture, L.bgW, L.bgH, b.scale, tr, b.position, calibration.textDepthOffset, null, false, b.rotation);
   }
 
   private textNode(uid: string, texture: THREE.Texture, bgW: number, bgH: number, scale: [number, number, number], tr: [number, number, number],
-    pos: [number, number, number], depth: number, tol: [number, number] | null, selectable: boolean, rotationDeg = 0, ink: { width: number; height: number } | null = null, objectOnly = false): Node {
+    pos: Vec3, depth: number, tol: [number, number] | null, selectable: boolean, rotation: Vec3 = [0, 0, 0], ink: { width: number; height: number } | null = null, objectOnly = false): Node {
     const px = calibration.px;
     const wBlocks = bgW * px, hBlocks = bgH * px;
     const geo = new THREE.PlaneGeometry(wBlocks, hBlocks);
@@ -554,14 +563,14 @@ export class ScreenScene {
     // зона наведения: плагин поднимает центр на половину высоты фона (TextDisplayButtonWidget.hitCenterOffsetY)
     // как плагин: центр зоны на 1 px правее якоря (клиент рисует текст от 1 - k/2) и на l/2 - 1 px выше
     // (строки текста локально [-1, l-1]); одиночный спрайт/голова - верхние 8 px строки, центр ровно на l/2
-    const hit = tol ? this.hitRect(tol, tr, (bgH / 2 - (objectOnly ? 0 : 1)) * px * scale[1], 1 * px * scale[0], rotationDeg) : null;
+    const hit = tol ? this.hitRect(tol) : null;
     if (hit) group.add(hit);
     // видимые габариты: при невидимом фоне (альфа < 26 клиент фон не рисует) - прямоугольник глифов, иначе фон
     const planeL = centerX - wBlocks / 2;
     const visual = ink
       ? { l: planeL + calibration.bgLeft * px, r: planeL + (calibration.bgLeft + ink.width) * px, b: hBlocks - (calibration.bgTop + ink.height) * px, t: hBlocks - calibration.bgTop * px }
       : { l: planeL, r: planeL + wBlocks, b: 0, t: hBlocks };
-    const n: Node = { uid, group, pivot, mesh, hit, visual, base: { tr: [tr[0], tr[1], tr[2]], scale: [scale[0], scale[1], scale[2]], rotDeg: rotationDeg, center: [centerX, centerY], item: false },
+    const n: Node = { uid, group, pivot, mesh, hit, visual, base: { tr, scale, rotation, hitCenter: [px, textRotationHeight(bgH, objectOnly)] },
       dispose: () => { geo.dispose(); mat.dispose(); texture.dispose(); hit?.geometry.dispose(); } };
     this.applyDelta(n, IDENTITY);
     return n;
@@ -572,8 +581,8 @@ export class ScreenScene {
     const size = calibration.itemSize;
     const geo = new THREE.PlaneGeometry(size, size);
     const mat = tex
-      ? new THREE.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: 0.05 })
-      : new THREE.MeshBasicMaterial({ color: 0xff00ff, transparent: true, opacity: 0.6 });
+      ? new THREE.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: 0.05, side: THREE.DoubleSide })
+      : new THREE.MeshBasicMaterial({ color: 0xff00ff, transparent: true, opacity: 0.6, side: THREE.DoubleSide });
     const mesh = new THREE.Mesh(geo, mat);
     const hovered = this.hoverPreview && this.hovered === w.uid && w.glowOnHover;
     mesh.userData.uid = w.uid;
@@ -587,28 +596,21 @@ export class ScreenScene {
       pivot.add(edge);
     }
     group.position.copy(this.worldPos(w.position, calibration.itemDepthOffset));
-    const hit = this.hitRect(w.tolerance, w.translation, 0, 0, w.rotation);
+    const hit = this.hitRect(w.tolerance);
     group.add(hit);
-    const n: Node = { uid: w.uid, group, pivot, mesh, hit, visual: { l: -size / 2, r: size / 2, b: -size / 2, t: size / 2 }, base: { tr: [w.translation[0], w.translation[1], w.translation[2]], scale: [w.scale[0], w.scale[1], w.scale[2]], rotDeg: w.rotation, center: [0, 0], item: true },
+    const n: Node = { uid: w.uid, group, pivot, mesh, hit, visual: { l: -size / 2, r: size / 2, b: -size / 2, t: size / 2 }, base: { tr: w.translation, scale: w.scale, rotation: w.rotation, hitCenter: [0, 0] },
       dispose: () => { geo.dispose(); mat.dispose(); hit.geometry.dispose(); } };
     this.applyDelta(n, IDENTITY);
     return n;
   }
 
-  /**
-   * Зона наведения: прямоугольник tolerance с центром в позиции + translation (+ половина высоты текста у TextDisplay).
-   * Поворачивается вместе с виджетом, как в плагине (HitArea с roll): вокруг центра поворота
-   * translation + (0, offsetY); смещение offsetX (1 px у текста) уходит по дуге.
-   */
-  private hitRect(tol: [number, number], tr: [number, number, number], offsetY = 0, offsetX = 0, rotDeg = 0): THREE.LineSegments {
+  /** Прямоугольник tolerance. Его положение и ориентацию задаёт базовый поворот виджета. */
+  private hitRect(tol: [number, number]): THREE.LineSegments {
     const g = new THREE.BufferGeometry();
     const hw = tol[0], hh = tol[1];
     const v = new Float32Array([-hw, -hh, 0, hw, -hh, 0, hw, -hh, 0, hw, hh, 0, hw, hh, 0, -hw, hh, 0, -hw, hh, 0, -hw, -hh, 0]);
     g.setAttribute('position', new THREE.BufferAttribute(v, 3));
     const l = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0x00e5ff, transparent: true, opacity: 0.7, depthTest: false }));
-    const a = THREE.MathUtils.degToRad(rotDeg);
-    l.position.set(tr[0] * calibration.translationXSign + offsetX * Math.cos(a), tr[1] + offsetY + offsetX * Math.sin(a), tr[2] + 0.002);
-    l.rotation.z = a;
     l.visible = this.showHitAreas;
     l.renderOrder = 10;
     return l;
@@ -997,20 +999,24 @@ export function widgetText(w: Widget, hovered = false, tick = editorTick()): Ric
   return w.frames.length ? w.frames[0] : w.text;
 }
 
-/**
- * Мировое смещение (x, y) центра вращения виджета от его якоря (worldPos(position)) при повороте deg.
- * Повторяет applyDelta без hover-дельты: pivot = translation (+ компенсация у текста), центр = pivot + R·(centerX·sx, centerY·sy).
- * Нужен групповому повороту, чтобы крутить группу как одно целое - вокруг реальных визуальных центров.
- */
-export function rotationCenterOffset(w: Widget, deg: number): [number, number] {
-  const xs = calibration.translationXSign, tr = w.translation;
-  if (w.type === 'ITEM_BUTTON') return [tr[0] * xs, tr[1]];
-  const px = calibration.px, L = layout(widgetText(w), w.lineWidth);
-  const cx = (1 + (calibration.bgRight - calibration.bgLeft) / 2) * px * w.scale[0];
-  const hc = (L.bgH / 2) * px * w.scale[1];
-  const a = THREE.MathUtils.degToRad(deg), cos = Math.cos(a), sin = Math.sin(a);
-  const comp: [number, number] = deg === 0 ? [0, 0] : [hc * sin, hc - hc * cos];
-  return [(tr[0] + comp[0]) * xs + cx * cos - hc * sin, tr[1] + comp[1] + cx * sin + hc * cos];
+/** Мировое смещение центра вращения виджета от position с учётом глубины сущности. */
+export function rotationCenterOffset(w: Widget): THREE.Vector3 {
+  const [x, y, z] = w.translation;
+  const item = w.type === 'ITEM_BUTTON';
+  const offset = new THREE.Vector3(x * calibration.translationXSign, y, z + (item ? calibration.itemDepthOffset : calibration.textDepthOffset));
+  if (!item) {
+    const L = layout(widgetText(w), w.lineWidth);
+    offset.y += textRotationHeight(L.bgH, hasOnlyObjects(L)) * w.scale[1];
+  }
+  return offset;
+}
+
+function hasOnlyObjects(L: ReturnType<typeof layout>): boolean {
+  return L.lines.length === 1 && L.lines[0].length > 0 && L.lines[0].every((r) => !!(r.sprite || r.player));
+}
+
+function textRotationHeight(bgH: number, objectOnly: boolean): number {
+  return (bgH / 2 - (objectOnly ? 0 : 1)) * calibration.px;
 }
 
 /** Размер текстового виджета в блоках (для инспектора). */

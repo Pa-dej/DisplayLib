@@ -127,6 +127,7 @@ public final class ScreenSupport {
                 .setHoveredBackgroundAlpha(bg.getAlpha())
                 .setTolerance(0.0, 0.0)                     // нулевая зона наведения
                 .setPosition(new WidgetPosition(0, 0, 0))
+                .setRotation(bg.getRotation())
                 .setTranslation(TransformationUtil.createAlignedTranslation(s[0], trAnchored));
     }
 
@@ -181,7 +182,7 @@ public final class ScreenSupport {
                 .setScale(s[0], s[1], s[2])
                 .setTolerance(t[0], t[1])
                 .setTranslation(new Vector3f(tr[0], tr[1], tr[2]))
-                .setRotation(def.getRotation())
+                .setRotation(def.getRotationXYZ())
                 .setLineWidth(def.getLineWidth())
                 .setBackgroundColor(Color.fromRGB(bg[0], bg[1], bg[2]))
                 .setBackgroundAlpha(def.getBackgroundAlpha())
@@ -227,7 +228,7 @@ public final class ScreenSupport {
                 .setScale(s[0], s[1], s[2])
                 .setTolerance(t[0], t[1])
                 .setTranslation(new Vector3f(tr[0], tr[1], tr[2]))
-                .setRotation(def.getRotation())
+                .setRotation(def.getRotationXYZ())
                 .setGlowOnHover(def.isGlowOnHover())
                 .setDisplayTransform(ItemDisplay.ItemDisplayTransform.GUI)
                 .setInteractive(interactive)

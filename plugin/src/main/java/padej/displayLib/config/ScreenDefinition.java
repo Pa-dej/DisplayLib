@@ -1,5 +1,7 @@
 package padej.displayLib.config;
 
+import padej.displayLib.ui.WidgetRotation;
+
 import java.util.List;
 
 /**
@@ -256,6 +258,7 @@ public class ScreenDefinition {
         
         /** Точная настройка позиции [x, y, z] для устранения артефактов */
         private float[] translation = {0.0f, 0.0f, 0.0f};
+        private WidgetRotation rotation = WidgetRotation.ZERO;
 
         /**
          * Точка фона, которая стоит в начале координат экрана (там, где position [0,0,0] виджетов):
@@ -285,6 +288,8 @@ public class ScreenDefinition {
         
         public float[] getTranslation() { return translation; }
         public void setTranslation(float[] translation) { this.translation = translation; }
+        public WidgetRotation getRotation() { return rotation; }
+        public void setRotation(WidgetRotation rotation) { this.rotation = rotation; }
 
         public float[] getAnchor() { return anchor; }
         public void setAnchor(float[] anchor) { this.anchor = anchor != null && anchor.length >= 2 ? anchor : new float[]{0.5f, 0.0f}; }

@@ -3,15 +3,18 @@
 // что рисует Minecraft между пакетами: позицию ведёт к цели за teleportDuration тиков, размер,
 // поворот и цвет - за interpolationDuration, линейно от того места, где частица была в момент пакета.
 import type { ParticleEffect } from './model';
+import type { Quaternion } from 'three';
 import { burstCount, isFrames, textVariants, type FramesText } from './model';
 import {
   type Compiled, type Body, type Solid, type Segment, Rng, compile, body, spawnOffset, spawnVelocity, randomUnit,
-  planSegment, planTransform, lerpArgb, frameAt, scaleAt, rotationAt, colorAt,
+  planSegment, planTransform, lerpArgb, frameAt, scaleAt, colorAt,
 } from './sim';
 import { alpha } from './colors';
+import { sampleRotation } from './rotation';
 
 /** Линейная интерполяция клиента от значения в момент пакета к цели. */
 interface Lerp<T> { from: T; to: T; start: number; dur: number }
+interface Look { scale: number; rotation: Quaternion; color: number }
 
 export interface Particle {
   id: number;
@@ -20,8 +23,7 @@ export interface Particle {
   startColor: number;
   life: number;
   startScale: number;
-  startRotation: number;
-  spin: number;
+  orientation: ReturnType<typeof sampleRotation>;
   spawnTick: number;
   age: number;
   body: Body;
@@ -31,12 +33,11 @@ export interface Particle {
   transformSegment: number;
   sentAge: number;
   sentScale: number;
-  sentRotation: number;
   sentColor: number;
   teleportDuration: number;
   /** Что показывает клиент */
   pos: Lerp<[number, number, number]>;
-  look: Lerp<{ scale: number; rotation: number; color: number }>;
+  look: Lerp<Look>;
   /** Точный путь по тикам «видимого возраста» (для режима «точная траектория») */
   path: [number, number, number][];
   dead: boolean;
@@ -173,8 +174,7 @@ export class ParticleRuntime {
     const life = Math.max(1, Math.round(r.range(c.motion.lifetime)));
     const first = planSegment(b, c.motion, solid, e.keyframeTicks);
     const scale = r.range(c.animation.scale);
-    const rotation = r.range(c.animation.rotation);
-    const spin = r.range(c.animation.spin);
+    const orientation = sampleRotation(c.animation, (range) => r.range(range));
     const nVariants = e.render.type === 'TEXT' ? (e.render.text != null ? 1 : 0) + e.render.variants.length
       : e.render.type === 'ITEM' ? e.render.items.length : e.render.type === 'BLOCK' ? e.render.blocks.length : 1;
     const variant = nVariants > 1 ? r.nextInt(nVariants) : 0;
@@ -188,11 +188,11 @@ export class ParticleRuntime {
     this.spawned++;
     this.packet(2); // спавн + метаданные
     return {
-      id: this.nextId++, variant, startColor, life, startScale: scale, startRotation: rotation, spin,
+      id: this.nextId++, variant, startColor, life, startScale: scale, orientation,
       spawnTick: this.tick, age: 0, body: b, planned: first, nextPosition: 1, nextTransform: 1, transformSegment: 0,
-      sentAge: 0, sentScale: s0, sentRotation: rotation, sentColor: color0, teleportDuration: first.length,
+      sentAge: 0, sentScale: s0, sentColor: color0, teleportDuration: first.length,
       pos: { from: [b.x, b.y, b.z], to: [b.x, b.y, b.z], start: this.tick, dur: 1 },
-      look: { from: { scale: s0, rotation, color: color0 }, to: { scale: s0, rotation, color: color0 }, start: this.tick, dur: 1 },
+      look: { from: { scale: s0, rotation: orientation.initial, color: color0 }, to: { scale: s0, rotation: orientation.initial, color: color0 }, start: this.tick, dur: 1 },
       path: [[b.x, b.y, b.z]],
       dead: false,
       anim, frameStart, frame: frame0, frameLog: [{ tick: this.tick, frame: frame0 }],
@@ -222,8 +222,8 @@ export class ParticleRuntime {
     void K;
     const visual = p.age - 1;
     let steps = p.life - visual;
-    if (p.spin !== 0) {
-      const maxSpan = Math.max(1, Math.floor(170 / Math.abs(p.spin)));
+    if (p.orientation.speedBound !== 0) {
+      const maxSpan = Math.max(1, Math.floor(170 / p.orientation.speedBound));
       steps = Math.min(steps, Math.max(1, maxSpan - (visual - p.sentAge)));
     }
     if (steps <= 0) { p.nextTransform = Number.MAX_SAFE_INTEGER; return; }
@@ -233,12 +233,11 @@ export class ParticleRuntime {
     const target = visual + steps;
     p.nextTransform = p.age + steps;
     const s = scaleAt(this.c, p.startScale, target, p.life);
-    const rot = rotationAt(p.startRotation, p.spin, target);
     const textual = this.c.effect.render.type === 'TEXT' || this.c.effect.render.type === 'PIXEL';
     const col = textual ? colorAt(this.c, p.startColor, target, p.life) : p.sentColor;
-    if (s !== p.sentScale || rot !== p.sentRotation || col !== p.sentColor) {
-      p.look = { from: this.shownLook(p, this.tick), to: { scale: s, rotation: rot, color: col }, start: this.tick, dur: steps };
-      p.sentScale = s; p.sentRotation = rot; p.sentColor = col;
+    if (s !== p.sentScale || p.orientation.speedBound !== 0 || col !== p.sentColor) {
+      p.look = { from: this.shownLook(p, this.tick), to: { scale: s, rotation: p.orientation.at(target), color: col }, start: this.tick, dur: steps };
+      p.sentScale = s; p.sentColor = col;
       this.packet();
     }
     p.sentAge = target;
@@ -250,13 +249,17 @@ export class ParticleRuntime {
     const l = p.pos; const f = Math.max(0, Math.min(1, (t - l.start) / l.dur));
     return [l.from[0] + (l.to[0] - l.from[0]) * f, l.from[1] + (l.to[1] - l.from[1]) * f, l.from[2] + (l.to[2] - l.from[2]) * f];
   }
-  shownLook(p: Particle, t: number): { scale: number; rotation: number; color: number } {
+  shownLook(p: Particle, t: number): Look {
     const l = p.look; const f = Math.max(0, Math.min(1, (t - l.start) / l.dur));
-    return { scale: l.from.scale + (l.to.scale - l.from.scale) * f, rotation: l.from.rotation + (l.to.rotation - l.from.rotation) * f, color: lerpArgb(l.from.color, l.to.color, f) };
+    return {
+      scale: l.from.scale + (l.to.scale - l.from.scale) * f,
+      rotation: l.from.rotation === l.to.rotation ? l.from.rotation : l.from.rotation.clone().slerp(l.to.rotation, f),
+      color: lerpArgb(l.from.color, l.to.color, f),
+    };
   }
 
   /** Точное состояние без кадров (для сравнения): тот же сдвиг на тик, что у клиента. */
-  exact(p: Particle, t: number): { pos: [number, number, number]; scale: number; rotation: number; color: number } {
+  exact(p: Particle, t: number): Look & { pos: [number, number, number] } {
     const v = Math.max(0, t - p.spawnTick - 1);
     const i = Math.floor(v), f = v - i;
     const a = p.path[Math.min(i, p.path.length - 1)] ?? p.path[0];
@@ -266,7 +269,7 @@ export class ParticleRuntime {
     return {
       pos,
       scale: scaleAt(this.c, p.startScale, v, p.life),
-      rotation: rotationAt(p.startRotation, p.spin, v),
+      rotation: p.orientation.at(v),
       color: textual ? colorAt(this.c, p.startColor, v, p.life) : p.sentColor,
     };
   }

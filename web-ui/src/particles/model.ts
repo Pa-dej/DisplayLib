@@ -10,6 +10,7 @@ export type Billboard = 'FIXED' | 'VERTICAL' | 'HORIZONTAL' | 'CENTER';
 
 /** Число или случайное значение из диапазона: [min, max]; min == max - точное значение. */
 export type Range = [number, number];
+export type AxisRanges = [Range, Range, Range];
 
 /**
  * Точка градиента/кривой: доля жизни 0..1 (null - точки распределены равномерно) и значение.
@@ -90,8 +91,9 @@ export interface Animation {
   endScale: number;
   easing: Easing;
   fadeIn: number;
-  rotation: Range;
-  spin: Range;
+  rotation: Range | AxisRanges;
+  spin: Range | AxisRanges;
+  axis: Vec3;
   /** Цвет по доле жизни или null */
   color: Stop<string>[] | null;
   /** Множитель непрозрачности по доле жизни или null (= 1) */
@@ -127,7 +129,12 @@ export function defaultMotion(): Motion {
   return { lifetime: [20, 30], speed: [0, 0], direction: [0, 1, 0], spread: 0, gravity: 0, drag: 0, collide: false, bounce: 0, friction: 0.6, attract: 0, attractAxis: false, wander: 0 };
 }
 export function defaultAnimation(): Animation {
-  return { scale: [0.3, 0.3], endScale: 1, easing: 'LINEAR', fadeIn: 0, rotation: [0, 0], spin: [0, 0], color: null, opacity: null };
+  return { scale: [0.3, 0.3], endScale: 1, easing: 'LINEAR', fadeIn: 0, rotation: [0, 0], spin: [0, 0], axis: [0, 0, 1], color: null, opacity: null };
+}
+
+export function spinSpeedBound(spin: Animation['spin']): number {
+  const magnitude = ([min, max]: Range) => (Math.abs(min) + Math.abs(max)) / 2;
+  return spin.length === 2 ? magnitude(spin) : magnitude(spin[0]) + magnitude(spin[1]) + magnitude(spin[2]);
 }
 
 /** Новый эффект: белые квадраты разлетаются во все стороны и тают - сразу видно, что происходит. */

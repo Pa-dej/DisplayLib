@@ -1,5 +1,7 @@
 package padej.displayLib.config;
 
+import padej.displayLib.ui.WidgetRotation;
+
 import java.util.Map;
 
 /**
@@ -81,8 +83,7 @@ public class WidgetDefinition {
     
     /** Точная настройка позиции [x, y, z] для устранения артефактов */
     private float[] translation = {0.0f, 0.0f, 0.0f};
-    /** Поворот в плоскости экрана, градусы; положительный - против часовой стрелки для зрителя. Вокруг центра виджета. */
-    private float rotation = 0.0f;
+    private WidgetRotation rotation = WidgetRotation.ZERO;
     /** Ширина переноса TextDisplay, px шрифта (клиент: 200). */
     private int lineWidth = 200;
     
@@ -261,10 +262,12 @@ public class WidgetDefinition {
     public void setTolerance(float[] tolerance) { this.tolerance = tolerance; }
     
     public float[] getTranslation() { return translation; }
-    public float getRotation() { return rotation; }
+    public float getRotation() { return rotation.z(); }
+    public WidgetRotation getRotationXYZ() { return rotation; }
     public int getLineWidth() { return lineWidth; }
     public void setLineWidth(int w) { this.lineWidth = w; }
-    public void setRotation(float rotation) { this.rotation = rotation; }
+    public void setRotation(float rotation) { this.rotation = this.rotation.withZ(rotation); }
+    public void setRotation(float x, float y, float z) { this.rotation = new WidgetRotation(x, y, z); }
     public void setTranslation(float[] translation) { this.translation = translation; }
     
     public String getText() { return text; }

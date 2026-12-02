@@ -349,8 +349,6 @@ export class ParticleScene {
     return v;
   }
 
-  private readonly tmpQ = new THREE.Quaternion();
-  private readonly zAxis = new THREE.Vector3(0, 0, 1);
 
   private draw(t: number): void {
     const rt = this.runtime, e = this.effect;
@@ -392,7 +390,7 @@ export class ParticleScene {
       else if (bb === 'VERTICAL') { const d = this.camera.position.clone().sub(m.position); m.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(d.x, d.z)); }
       else if (bb === 'HORIZONTAL') { const d = this.camera.position.clone().sub(m.position); m.quaternion.setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.atan2(d.y, Math.hypot(d.x, d.z))); }
       else m.quaternion.identity();
-      m.quaternion.multiply(this.tmpQ.setFromAxisAngle(this.zAxis, (s.rotation * Math.PI) / 180));
+      m.quaternion.multiply(s.rotation);
       if (e.render.type === 'BLOCK') m.scale.set(s.scale, s.scale, s.scale);
       else m.scale.set(Math.max(w, 1e-4), Math.max(h, 1e-4), 1);
     }

@@ -47,6 +47,7 @@ export function screenToJmc(s: Screen, opts: WriteOptions = {}): string {
     const f: string[] = [`color: ${arr(b.color)}`, `alpha: ${b.alpha}`, `scale: ${arr(b.scale)}`];
     if (!same(b.position, [0, 0, 0]) || opts.verbose) f.push(`position: ${arr(b.position)}`);
     if (!same(b.translation, [0, 0, 0]) || opts.verbose) f.push(`translation: ${arr(b.translation)}`);
+    if (!same(b.rotation, [0, 0, 0]) || opts.verbose) f.push(`rotation: ${arr(b.rotation)}`);
     if (!same(b.anchor, [0.5, 0]) || opts.verbose) { const p = anchorPresetName(b.anchor); f.push(`anchor: ${p ? jstr(p) : arr(b.anchor)}`); }
     if (b.text !== ' ' || opts.verbose) f.push(`text: ${jstr(b.text)}`);
     L.push('');
@@ -96,7 +97,8 @@ export function widgetToJmc(w: Widget, opts: WriteOptions): string {
   f.push(`scale: ${arr(w.scale)}`);
   if (v || !same(w.tolerance, WIDGET_DEFAULTS.tolerance)) f.push(`tolerance: ${arr(w.tolerance)}`);
   if (v || !same(w.translation, WIDGET_DEFAULTS.translation)) f.push(`translation: ${arr(w.translation)}`);
-  if (v || w.rotation) f.push(`rotation: ${jnum(w.rotation)}`);
+  const [rx, ry, rz] = w.rotation;
+  if (v || rx || ry || rz) f.push(`rotation: ${rx || ry ? arr(w.rotation) : jnum(rz)}`);
   if (w.type !== 'ITEM_BUTTON' && (v || w.lineWidth !== 200)) f.push(`lineWidth: ${w.lineWidth}`);
   if (w.type !== 'ITEM_BUTTON') {
     if (w.type === 'TEXT_BUTTON' && (v || w.alignment !== 'CENTERED')) f.push(`alignment: ${jstr(w.alignment)}`);
@@ -136,7 +138,10 @@ function animToJmc(a: HoverAnimation, verbose: boolean): string {
   if (a.type === 'PRESET') { f.push(`preset: ${jstr(a.preset)}`); if (verbose || a.intensity !== d.intensity) f.push(`intensity: ${jnum(a.intensity)}`); }
   if (a.type === 'SCALE') f.push(`scale: ${arr(a.scale)}`);
   if (a.type === 'TRANSLATE') f.push(`offset: ${arr(a.offset)}`);
-  if (a.type === 'ROTATE') { f.push(`rotation: ${arr(a.rotation)}`); f.push(`axis: ${arr(a.axis)}`); }
+  if (a.type === 'ROTATE' || a.type === 'TRANSFORM' || (a.type === 'PRESET' && (a.preset === 'WOBBLE' || a.preset === 'SPIN'))) {
+    if (a.rotation) f.push(`rotation: ${arr(a.rotation)}`);
+    if (a.axis) f.push(`axis: ${arr(a.axis)}`);
+  }
   if (a.type === 'TRANSFORM') { f.push(`translation: ${arr(a.translation)}`); f.push(`scale: ${arr(a.scale)}`); }
   if (verbose || a.duration !== d.duration) f.push(`duration: ${a.duration}`);
   if (verbose || a.easing !== d.easing) f.push(`easing: ${jstr(a.easing)}`);

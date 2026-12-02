@@ -9,6 +9,7 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.util.Transformation;
 import org.joml.Vector3f;
+import padej.displayLib.ui.WidgetRotation;
 
 public class ItemDisplayButtonConfig {
     private Material material;
@@ -160,15 +161,26 @@ public class ItemDisplayButtonConfig {
         return translation != null ? translation : new Vector3f(0, 0, 0);
     }
 
-    /** Поворот в плоскости экрана, градусы (+ = против часовой для зрителя). */
-    private float rotation = 0.0f;
+    private WidgetRotation rotation = WidgetRotation.ZERO;
 
     public ItemDisplayButtonConfig setRotation(float degrees) {
-        this.rotation = degrees;
+        return setRotation(rotation.withZ(degrees));
+    }
+
+    public ItemDisplayButtonConfig setRotation(float x, float y, float z) {
+        return setRotation(new WidgetRotation(x, y, z));
+    }
+
+    public ItemDisplayButtonConfig setRotation(WidgetRotation rotation) {
+        this.rotation = rotation;
         return this;
     }
 
     public float getRotation() {
+        return rotation.z();
+    }
+
+    public WidgetRotation getRotationXYZ() {
         return rotation;
     }
 

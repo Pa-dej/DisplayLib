@@ -37,8 +37,7 @@ final class LiveParticle {
     ParticleSim.Segment planned;
     final int life;
     final double startScale;
-    final double startRotation;
-    final double spin;
+    final ParticleEffect.Rotation rotation;
     /** Точка в локальных координатах сущности, вокруг которой она масштабируется и вращается (центр картинки) */
     final float centerX, centerY, centerZ;
     /** Квадрат-фон (PIXEL): своя трансформация, цвет - фон сущности */
@@ -64,19 +63,13 @@ final class LiveParticle {
     int transformSegment;
     /** Возраст, к которому относится последняя отправленная трансформация */
     int sentAge;
-    double sentScale = Double.NaN, sentRotation = Double.NaN;
+    double sentScale = Double.NaN;
     boolean dead;
     /** Поворот сущности (FIXED-текст смотрит в эту сторону); сохраняется при телепортах */
     float yaw;
 
     LiveParticle(ParticleEmission emission, ParticleView view, World world, ParticleSim.Body body, int life,
-                 double startScale, double startRotation, double spin, float[] center, int spawnTick,
-                 boolean pixel, Component baseText, int startColor) {
-        this(emission, view, world, body, life, startScale, startRotation, spin, center, spawnTick, pixel, baseText, startColor, null, 0, baseText != null);
-    }
-
-    LiveParticle(ParticleEmission emission, ParticleView view, World world, ParticleSim.Body body, int life,
-                 double startScale, double startRotation, double spin, float[] center, int spawnTick,
+                 double startScale, ParticleEffect.Rotation rotation, float[] center, int spawnTick,
                  boolean pixel, Component baseText, int startColor, ParticleEffect.TextVariant frames, int frameStart, boolean recolor) {
         this.frames = frames;
         this.frameStart = frameStart;
@@ -93,23 +86,21 @@ final class LiveParticle {
         this.body = body;
         this.life = life;
         this.startScale = startScale;
-        this.startRotation = startRotation;
-        this.spin = spin;
+        this.rotation = rotation;
         this.centerX = center[0];
         this.centerY = center[1];
         this.centerZ = center[2];
         this.spawnTick = spawnTick;
         this.sentScale = ParticleSim.scaleAt(emission.effect.animation(), startScale, 0, life);
-        this.sentRotation = startRotation;
     }
 
     /**
-     * Трансформация с размером {@code s} и углом {@code deg} (вокруг локальной Z), масштаб и поворот -
+     * Трансформация с размером {@code s} и поворотом {@code q}. Масштаб и поворот -
      * вокруг центра картинки {@code center}: T = -R·(S·c), так что центр остаётся в точке сущности.
      */
-    static Transformation transformation(boolean pixel, float[] center, double s, double deg) {
-        if (pixel) return pixelTransformation(s, deg);
-        return transformation(center, s, deg);
+    static Transformation transformation(boolean pixel, float[] center, double s, Quaternionf q) {
+        if (pixel) return pixelTransformation(s, q);
+        return transformation(center, s, q);
     }
 
     /**
@@ -118,22 +109,24 @@ final class LiveParticle {
      * со сдвигом делает из него единичный квадрат (приём из text-display-experiments Heledron).
      */
     static Transformation pixelTransformation(double s, double deg) {
+        return pixelTransformation(s, ParticleEffect.RotationAxis.Z.quaternion(deg));
+    }
+
+    private static Transformation pixelTransformation(double s, Quaternionf q) {
         float k = (float) s;
-        float a = (float) Math.toRadians(deg);
-        float cos = (float) Math.cos(a), sin = (float) Math.sin(a);
         // M = R·S(k)·T(-0.1, -0.5)·S(8, 4): translation = R·(k·(-0.1, -0.5)), scale = (8k, 4k, k)
-        float tx = -0.1f * k, ty = -0.5f * k;
-        return new Transformation(new Vector3f(tx * cos - ty * sin, tx * sin + ty * cos, 0),
-                new Quaternionf().rotateZ(a), new Vector3f(8 * k, 4 * k, k), new Quaternionf());
+        return new Transformation(q.transform(new Vector3f(-0.1f * k, -0.5f * k, 0)),
+                q, new Vector3f(8 * k, 4 * k, k), new Quaternionf());
     }
 
     static Transformation transformation(float[] center, double s, double deg) {
+        return transformation(center, s, ParticleEffect.RotationAxis.Z.quaternion(deg));
+    }
+
+    private static Transformation transformation(float[] center, double s, Quaternionf q) {
         float scale = (float) s;
-        float a = (float) Math.toRadians(deg);
-        float cos = (float) Math.cos(a), sin = (float) Math.sin(a);
-        float cx = center[0] * scale, cy = center[1] * scale, cz = center[2] * scale;
-        Vector3f translation = new Vector3f(-(cx * cos - cy * sin), -(cx * sin + cy * cos), -cz);
-        return new Transformation(translation, new Quaternionf().rotateZ(a), new Vector3f(scale, scale, scale), new Quaternionf());
+        Vector3f translation = q.transform(new Vector3f(center[0], center[1], center[2]).mul(-scale));
+        return new Transformation(translation, q, new Vector3f(scale, scale, scale), new Quaternionf());
     }
 
     /** Обработать текущий возраст: отправить кадры позиции и вида, если подошло их время. */
@@ -197,10 +190,11 @@ final class LiveParticle {
         ParticleEffect.Animation animation = emission.effect.animation();
         int visual = age - 1;
         int steps = life - visual;
+        double spin = rotation.speedBound();
         if (spin != 0) {
             // поворот за кадр (от последней отправленной трансформации) - меньше 180°,
             // иначе клиент повернёт кратчайшим путём, в обратную сторону
-            int maxSpan = Math.max(1, (int) (170 / Math.abs(spin)));
+            int maxSpan = Math.max(1, (int) (170 / spin));
             steps = Math.min(steps, Math.max(1, maxSpan - (visual - sentAge)));
         }
         if (steps <= 0) {
@@ -214,8 +208,7 @@ final class LiveParticle {
         int target = visual + steps;
         nextTransform = age + steps;
         double s = ParticleSim.scaleAt(animation, startScale, target, life);
-        double r = ParticleSim.rotationAt(startRotation, spin, target);
-        boolean transformChanged = s != sentScale || r != sentRotation;
+        boolean transformChanged = s != sentScale || spin != 0;
         // цвет фона и прозрачность текста клиент интерполирует вместе с трансформацией
         int c = entity instanceof TextDisplay ? ParticleSim.colorAt(animation, startColor, target, life) : sentColor;
         boolean colorChanged = c != sentColor;
@@ -223,9 +216,9 @@ final class LiveParticle {
             entity.setInterpolationDelay(0);
             entity.setInterpolationDuration(steps);
             if (transformChanged) {
-                entity.setTransformation(transformation(pixel, new float[]{centerX, centerY, centerZ}, s, r));
+                entity.setTransformation(transformation(pixel, new float[]{centerX, centerY, centerZ}, s,
+                        rotation.at(target)));
                 sentScale = s;
-                sentRotation = r;
             }
             if (colorChanged) applyColor((TextDisplay) entity, c, sentColor);
             sentColor = c;

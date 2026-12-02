@@ -38,7 +38,7 @@ export interface ClickAction {
 
 export type AnimationType = 'PRESET' | 'SCALE' | 'TRANSLATE' | 'ROTATE' | 'TRANSFORM' | 'COMBINED';
 export type Easing = 'LINEAR' | 'EASE_IN' | 'EASE_OUT' | 'EASE_IN_OUT' | 'BOUNCE' | 'ELASTIC';
-export type Preset = 'BOUNCE' | 'SCALE' | 'PULSE' | 'GLOW' | 'WOBBLE' | 'LIFT';
+export type Preset = 'BOUNCE' | 'SCALE' | 'PULSE' | 'GLOW' | 'WOBBLE' | 'SPIN' | 'LIFT';
 
 export interface HoverAnimation {
   type: AnimationType;
@@ -49,8 +49,9 @@ export interface HoverAnimation {
   intensity: number;
   scale: Vec3;
   offset: Vec3;
-  rotation: Vec3;
-  axis: Vec3;
+  rotation: Vec3 | null;
+  /** Ось из старого формата ROTATE. */
+  axis: Vec3 | null;
   translation: Vec3;
   delay: number;
   loop: boolean;
@@ -73,8 +74,8 @@ export interface Widget {
   scale: Vec3;
   tolerance: Vec2;
   translation: Vec3;
-  /** Поворот в плоскости экрана, градусы; + = против часовой стрелки, вокруг центра виджета. */
-  rotation: number;
+  /** Углы [X, Y, Z] в градусах вокруг центра виджета. */
+  rotation: Vec3;
   /** Ширина переноса TextDisplay, px шрифта (клиент: 200). */
   lineWidth: number;
   tooltip: RichText | null;
@@ -127,6 +128,7 @@ export interface Background {
   scale: Vec3;
   position: Vec3;
   translation: Vec3;
+  rotation: Vec3;
   text: string;
   /** Точка фона в начале координат экрана: доли ширины/высоты, x слева направо, y снизу вверх. [0.5, 0] - низ по центру. */
   anchor: Vec2;
@@ -176,8 +178,8 @@ export function defaultHoverAnimation(): HoverAnimation {
     intensity: 1.2,
     scale: [1.1, 1.1, 1.0],
     offset: [0, 0.02, 0],
-    rotation: [0, 15, 0],
-    axis: [0, 0, 1],
+    rotation: null,
+    axis: null,
     translation: [0, 0, 0],
     delay: 0,
     loop: false,
@@ -193,6 +195,7 @@ export function defaultBackground(): Background {
     scale: [10, 4, 1],
     position: [0, 0, 0],
     translation: [0, 0, 0],
+    rotation: [0, 0, 0],
     text: ' ',
     anchor: [0.5, 0],
   };
@@ -207,7 +210,7 @@ export function defaultWidget(type: WidgetType = 'TEXT_BUTTON'): Widget {
     scale: type === 'TEXT_BUTTON' ? [0.5, 0.5, 0.5] : type === 'SPRITE_BUTTON' ? [2, 2, 1] : [0.25, 0.25, 0.05],
     tolerance: type === 'TEXT_BUTTON' ? [0.1, 0.05] : type === 'SPRITE_BUTTON' ? [0.2, 0.2] : [0.12, 0.12],
     translation: [0, 0, 0],
-    rotation: 0,
+    rotation: [0, 0, 0],
     lineWidth: 200,
     tooltip: null,
     tooltipColor: null,
@@ -248,7 +251,7 @@ export const WIDGET_DEFAULTS = {
   scale: [0.15, 0.15, 0.15] as Vec3,
   tolerance: [0.06, 0.06] as Vec2,
   translation: [0, 0, 0] as Vec3,
-  rotation: 0,
+  rotation: [0, 0, 0] as Vec3,
   lineWidth: 200,
   tooltipColor: [134, 135, 136] as RGB,
   tooltipDelay: 0,

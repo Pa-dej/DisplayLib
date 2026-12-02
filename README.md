@@ -2,8 +2,8 @@
 
 [![plugin](https://github.com/Pa-dej/DisplayLib/actions/workflows/plugin.yml/badge.svg)](https://github.com/Pa-dej/DisplayLib/actions/workflows/plugin.yml) [![pages](https://github.com/Pa-dej/DisplayLib/actions/workflows/pages.yml/badge.svg)](https://github.com/Pa-dej/DisplayLib/actions/workflows/pages.yml) [![release](https://img.shields.io/github/v/release/Pa-dej/DisplayLib?label=release)](https://github.com/Pa-dej/DisplayLib/releases/latest)
 
-Экранные интерфейсы из display-сущностей для Paper 1.21.11: экраны описываются конфигами Jumper (`.jmc`),
-поведение — скриптами (`.jmp`), а собираются в визуальном редакторе прямо в браузере.
+DisplayLib создаёт экраны и эффекты частиц из display-сущностей для Paper 1.21.11. Экраны и эффекты описываются
+конфигами Jumper (`.jmc`), поведение экранов — скриптами (`.jmp`). Визуальный редактор работает в браузере.
 
 **Документация и редактор:** https://pa-dej.github.io/DisplayLib/ · редактор: https://pa-dej.github.io/DisplayLib/editor/
 
@@ -11,9 +11,15 @@
 
 ```
 plugin/    плагин (Gradle, JDK 21)      - см. plugin/README.md
-web-ui/    редактор экранов (Vite + Vue 3 + Three.js)
+web-ui/    редактор экранов и частиц (Vite + Vue 3 + Three.js)
 docs/      сайт документации (VitePress)
 ```
+
+## Вращение по X, Y и Z
+
+- Виджеты, группы, фон экрана и анимации наведения настраиваются тремя слайдерами X, Y и Z. В `.jmc` углы задаются как `rotation: [20, 35, 10]` и применяются в порядке X → Y → Z.
+- Для частиц есть три слайдера начального угла `rotation` и три слайдера скорости `spin`. Например, `animation = { rotation: [20, 35, 10], spin: [2, -4, 8] }`.
+- Старое числовое `rotation` виджета по-прежнему задаёт поворот вокруг Z. У частиц сохраняются числа и диапазоны `[min, max]` вокруг `axis`. Из скрипта углы виджета задаются через `widget.rotation(x, y, z[, ticks])`.
 
 ## Сборка
 

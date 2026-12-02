@@ -7,6 +7,7 @@
 //   fade-in  - только нового: масштаб 0 → цель с тика 1.
 import type { Screen, Widget, Background, RichText, RGB } from '../model/screen';
 import { cloneDeep, richToPlain as plainText } from '../model/screen';
+import { rotationAngles, rotationQuaternion } from './rotation';
 
 export interface MorphPlan {
   ms: number;
@@ -64,7 +65,7 @@ export function matchedAt(from: Widget, to: Widget, f: number, steps: number): W
   w.position = lerp3(from.position, to.position, f);
   w.scale = lerp3(from.scale, to.scale, f);
   w.translation = lerp3(from.translation, to.translation, f);
-  w.rotation = lerp(from.rotation, to.rotation, f);
+  if (f < 1) w.rotation = rotationAngles(rotationQuaternion(from.rotation).slerp(rotationQuaternion(to.rotation), f));
   w.backgroundColor = lerpRgb(from.backgroundColor, to.backgroundColor, f);
   w.backgroundAlpha = Math.round(lerp(from.backgroundAlpha, to.backgroundAlpha, f));
   w.hoverAnimation = null;
@@ -108,6 +109,7 @@ export function backgroundAt(from: Background, to: Background, f: number): Backg
   b.position = lerp3(from.position, to.position, f);
   b.scale = lerp3(from.scale, to.scale, f);
   b.translation = lerp3(from.translation, to.translation, f);
+  if (f < 1) b.rotation = rotationAngles(rotationQuaternion(from.rotation).slerp(rotationQuaternion(to.rotation), f));
   b.anchor = [lerp(from.anchor[0], to.anchor[0], f), lerp(from.anchor[1], to.anchor[1], f)];
   b.color = lerpRgb(from.color, to.color, f);
   b.alpha = Math.round(lerp(from.alpha, to.alpha, f));

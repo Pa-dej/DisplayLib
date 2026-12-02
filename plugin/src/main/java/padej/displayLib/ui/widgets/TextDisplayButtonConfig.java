@@ -6,6 +6,7 @@ import org.bukkit.Color;
 import org.bukkit.entity.TextDisplay;
 import org.bukkit.util.Transformation;
 import org.joml.Vector3f;
+import padej.displayLib.ui.WidgetRotation;
 
 public class TextDisplayButtonConfig {
     private Component text;
@@ -178,19 +179,30 @@ public class TextDisplayButtonConfig {
         return translation != null ? translation : new Vector3f(0, 0, 0);
     }
 
-    /** Поворот в плоскости экрана, градусы (+ = против часовой для зрителя). */
-    private float rotation = 0.0f;
+    private WidgetRotation rotation = WidgetRotation.ZERO;
     private int lineWidth = 200;
 
     public TextDisplayButtonConfig setLineWidth(int w) { this.lineWidth = Math.max(1, w); return this; }
     public int getLineWidth() { return lineWidth; }
 
     public TextDisplayButtonConfig setRotation(float degrees) {
-        this.rotation = degrees;
+        return setRotation(rotation.withZ(degrees));
+    }
+
+    public TextDisplayButtonConfig setRotation(float x, float y, float z) {
+        return setRotation(new WidgetRotation(x, y, z));
+    }
+
+    public TextDisplayButtonConfig setRotation(WidgetRotation rotation) {
+        this.rotation = rotation;
         return this;
     }
 
     public float getRotation() {
+        return rotation.z();
+    }
+
+    public WidgetRotation getRotationXYZ() {
         return rotation;
     }
 
