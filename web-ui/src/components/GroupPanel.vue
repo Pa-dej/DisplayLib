@@ -3,10 +3,11 @@
 // масштаб (вокруг центра, вместе с позициями, tolerance и смещениями анимаций), поворот (вокруг центра или у каждого),
 // а translation / tolerance / scale можно задать всем одинаковыми. Плюс копирование свойств с главного.
 import { computed, reactive, ref, watch } from 'vue';
-import { Box3, Vector3 } from 'three';
+import { Vector3 } from 'three';
 import WidgetPanel from './WidgetPanel.vue';
 import Icon from './Icon.vue';
 import VecInput from './fields/VecInput.vue';
+import RotationSliders from './fields/RotationSliders.vue';
 import { state, selectedWidgets, selectedWidget, snapshot, touch, removeWidgets, selectedUids } from '../store';
 import { cloneDeep, type Vec3, type Widget, type HoverAnimation } from '../model/screen';
 import { rotationCenterOffset } from '../render/scene';
@@ -58,39 +59,22 @@ const scaleMixed = mixed((w) => w.scale), trMixed = mixed((w) => w.translation),
 function setAll<K extends 'scale' | 'translation' | 'tolerance'>(k: K, v: number[]) { for (const w of ws.value) (w as any)[k] = [...v]; touch(); }
 
 // Поворот в осях экрана вокруг центра группы. Считаем от начала жеста, чтобы не накапливать округление.
-const groupAxis = ref(2);
-const groupRot = ref(0);
-interface RotBase { startDeg: number; center: Vector3; items: { w: Widget; rotation: Vec3; offset: Vector3; center: Vector3 }[] }
-let rotBase: RotBase | null = null;
-watch(() => [groupAxis.value, ...ws.value.map((w) => w.uid)], () => {
-  groupRot.value = 0;
-  endRotate();
-});
-function beginRotate() {
-  snapshot();
+const groupRot = ref<Vec3>([0, 0, 0]);
+watch(ws, () => { groupRot.value = [0, 0, 0]; });
+function rotateTo(angles: Vec3) {
+  const delta = rotationQuaternion(angles).multiply(rotationQuaternion(groupRot.value).invert());
   const items = ws.value.map((w) => {
     const offset = rotationCenterOffset(w);
     const center = new Vector3(w.position[0] * calibration.positionXSign, w.position[1], -w.position[2]).add(offset);
-    return { w, rotation: [...w.rotation] as Vec3, offset, center };
+    return { w, offset, center };
   });
-  const center = new Box3().setFromPoints(items.map((item) => item.center)).getCenter(new Vector3());
-  rotBase = { startDeg: groupRot.value, center, items };
-}
-function endRotate() { rotBase = null; }
-function rotateTo(deg: number) {
-  if (!rotBase || rotBase.items.length !== ws.value.length || rotBase.items.some((i, k) => i.w !== ws.value[k])) beginRotate();
-  const b = rotBase!, d = deg - b.startDeg;
-  const angles: Vec3 = [0, 0, 0];
-  angles[groupAxis.value] = d;
-  const delta = rotationQuaternion(angles);
-  for (const it of b.items) {
-    const pos = it.center.clone().sub(b.center).applyQuaternion(delta).add(b.center).sub(it.offset);
-    it.w.position = [r(pos.x * calibration.positionXSign), r(pos.y), r(-pos.z)];
-    it.w.rotation = groupAxis.value === 2
-      ? [it.rotation[0], it.rotation[1], r(it.rotation[2] + d)]
-      : rotationAngles(rotationQuaternion(it.rotation).premultiply(delta)).map(r) as Vec3;
+  const center = items.reduce((sum, item) => sum.add(item.center), new Vector3()).divideScalar(items.length || 1);
+  for (const it of items) {
+    const pos = it.center.sub(center).applyQuaternion(delta).add(center).sub(it.offset);
+    it.w.position = [pos.x * calibration.positionXSign, pos.y, -pos.z];
+    it.w.rotation = rotationAngles(rotationQuaternion(it.w.rotation).premultiply(delta));
   }
-  groupRot.value = deg;
+  groupRot.value = angles;
   touch();
 }
 
@@ -108,7 +92,6 @@ function copyFromPrimary(what: 'bg' | 'anim' | 'tolerance' | 'scale' | 'sound') 
   }
   touch();
 }
-const num = (e: Event) => Number((e.target as HTMLInputElement).value);
 
 // ---- общие настройки: панель виджета правит черновик (копия главного), правка поля уходит всем выделенным.
 // Только настройки оформления/поведения - содержимое (id, текст, спрайт, предмет, клик) у каждого своё.
@@ -181,14 +164,9 @@ const typeNames = computed(() => [...new Set(ws.value.map((w) => w.type === 'TEX
     <div class="field"><label>position</label><VecInput :model-value="center" :labels="['X', 'Y', 'Z']" :step="0.05" @update:model-value="setCenter($event)" /></div>
     <div class="field"><label>scale<span v-if="scaleMixed" class="hint" title="У виджетов разные значения; показано первого, правка задаст всем"> ≠</span></label><VecInput :model-value="scaleV" :labels="['x', 'y', 'z']" :step="0.05" @update:model-value="setAll('scale', $event)" /></div>
     <div class="field"><label>translation<span v-if="trMixed" class="hint" title="Разные; правка задаст всем"> ≠</span></label><VecInput :model-value="trV" :labels="['x', 'y', 'z']" :step="0.01" @update:model-value="setAll('translation', $event)" /></div>
-    <div class="field"><label>Поворот группы</label><div class="row">
-      <select v-model.number="groupAxis" aria-label="Ось поворота группы"><option :value="0">X</option><option :value="1">Y</option><option :value="2">Z</option></select>
-      <input type="range" min="-180" max="180" step="1" class="grow" :value="groupRot" aria-label="Поворот группы вокруг её центра" @pointerdown="beginRotate()" @pointercancel="endRotate()" @change="endRotate()" @blur="endRotate()" @input="rotateTo(num($event))" />
-      <input type="number" step="1" style="width:64px" :value="groupRot" aria-label="Угол поворота группы" @focus="beginRotate()" @blur="endRotate()" @input="rotateTo(num($event) || 0)" /><span class="hint">°</span>
-    </div></div>
+    <RotationSliders :model-value="groupRot" label="Поворот группы" @update:model-value="rotateTo" />
     <div class="field"><label>tolerance<span v-if="tolMixed" class="hint" title="Разные; правка задаст всем"> ≠</span></label><VecInput :model-value="tolV" :labels="['Полуширина', 'Полувысота']" :step="0.01" :min="0" @update:model-value="setAll('tolerance', $event)" /></div>
     <div class="field"><label>масштаб группы</label><div class="row"><button class="btn sm" @click="applyScale(0.5)">½</button><button class="btn sm" @click="applyScale(0.8)">×0.8</button><button class="btn sm" @click="applyScale(1.25)">×1.25</button><button class="btn sm" @click="applyScale(2)">×2</button></div></div>
-    <div class="hint">Поворот меняет положение и ориентацию виджетов вокруг общего центра по выбранной оси.</div>
   </div>
 
   <div class="section">

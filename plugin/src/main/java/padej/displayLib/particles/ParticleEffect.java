@@ -5,13 +5,16 @@ import net.kyori.adventure.text.Component;
 import org.bukkit.Material;
 import org.bukkit.entity.Display;
 import org.joml.Quaternionf;
+import org.joml.Vector3d;
 import padej.displayLib.config.HoverAnimation;
 import padej.displayLib.config.JmcValues;
 import padej.displayLib.ui.ScreenSupport;
+import padej.displayLib.ui.WidgetRotation;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.random.RandomGenerator;
 
 /**
  * Эффект частиц из {@code plugins/DisplayLib/particles/<id>.jmc}. Неизменяемый: один объект
@@ -104,19 +107,64 @@ public final class ParticleEffect {
      * @param rotation начальный угол вокруг axis, градусы
      * @param spin     скорость вращения, градусы за тик
      * @param axis     ось в локальных координатах частицы
+     * @param rotationXYZ начальные углы X, Y, Z, если они заданы
+     * @param spinXYZ компоненты угловой скорости X, Y, Z, если они заданы
      * @param color    цвет по доле жизни (вместо {@code render.colors}) или {@code null}
      * @param opacity  множитель непрозрачности по доле жизни (TEXT, PIXEL)
      */
     public record Animation(Range scale, double endScale, HoverAnimation.EasingType easing, int fadeIn,
-                            Range rotation, Range spin, RotationAxis axis, ParticleColors.Gradient color, ParticleColors.Curve opacity) {
+                            Range rotation, Range spin, RotationAxis axis, AxisRanges rotationXYZ, AxisRanges spinXYZ,
+                            ParticleColors.Gradient color, ParticleColors.Curve opacity) {
         public Animation(Range scale, double endScale, HoverAnimation.EasingType easing, int fadeIn,
                          Range rotation, Range spin, ParticleColors.Gradient color, ParticleColors.Curve opacity) {
             this(scale, endScale, easing, fadeIn, rotation, spin, RotationAxis.Z, color, opacity);
         }
 
+        public Animation(Range scale, double endScale, HoverAnimation.EasingType easing, int fadeIn,
+                         Range rotation, Range spin, RotationAxis axis, ParticleColors.Gradient color, ParticleColors.Curve opacity) {
+            this(scale, endScale, easing, fadeIn, rotation, spin, axis, null, null, color, opacity);
+        }
+
+        Rotation sampleRotation(RandomGenerator random) {
+            Quaternionf initial;
+            if (rotationXYZ == null) {
+                initial = axis.quaternion(rotation.sample(random));
+            } else {
+                Vector3d angles = rotationXYZ.sample(random);
+                initial = new WidgetRotation((float) angles.x, (float) angles.y, (float) angles.z).quaternion(false);
+            }
+            if (spinXYZ == null) return new Rotation(initial, axis, spin.sample(random), null);
+            return new Rotation(initial, axis, 0, spinXYZ.sample(random));
+        }
+
         /** Меняется ли цвет или прозрачность во времени. */
         public boolean animatesColor() {
             return color != null && color.colors().length > 1 || !opacity.isConstantOne() && opacity.values().length > 1;
+        }
+    }
+
+    public record AxisRanges(Range x, Range y, Range z) {
+        private static AxisRanges parse(Object value, String field) {
+            if (!(value instanceof List<?> list) || list.size() != 3) return null;
+            return new AxisRanges(Range.parse(list.get(0), Range.ZERO, field + ".x"),
+                    Range.parse(list.get(1), Range.ZERO, field + ".y"),
+                    Range.parse(list.get(2), Range.ZERO, field + ".z"));
+        }
+
+        private Vector3d sample(RandomGenerator random) {
+            return new Vector3d(x.sample(random), y.sample(random), z.sample(random));
+        }
+    }
+
+    record Rotation(Quaternionf initial, RotationAxis axis, double spin, Vector3d rates) {
+        double speedBound() {
+            return rates == null ? Math.abs(spin) : Math.abs(rates.x) + Math.abs(rates.y) + Math.abs(rates.z);
+        }
+
+        Quaternionf at(double age) {
+            if (rates == null) return spin == 0 ? initial : axis.quaternion(spin * age).mul(initial);
+            return new WidgetRotation((float) (rates.x * age), (float) (rates.y * age), (float) (rates.z * age))
+                    .quaternion(false).mul(initial);
         }
     }
 
@@ -333,11 +381,16 @@ public final class ParticleEffect {
         HoverAnimation.EasingType easing = enumOf(HoverAnimation.EasingType.class, JmcValues.str(t, "easing"),
                 HoverAnimation.EasingType.LINEAR, "animation.easing");
         float[] axis = JmcValues.floats(t, 3, "axis");
+        Object rotation = JmcValues.get(t, "rotation");
+        Object spin = JmcValues.get(t, "spin");
+        AxisRanges rotationXYZ = AxisRanges.parse(rotation, "animation.rotation");
+        AxisRanges spinXYZ = AxisRanges.parse(spin, "animation.spin");
         return new Animation(scale, Math.max(0, num(t, "endScale", 1)), easing,
                 (int) Math.max(0, num(t, "fadeIn", 0)),
-                Range.parse(JmcValues.get(t, "rotation"), Range.ZERO, "animation.rotation"),
-                Range.parse(JmcValues.get(t, "spin"), Range.ZERO, "animation.spin"),
+                rotationXYZ == null ? Range.parse(rotation, Range.ZERO, "animation.rotation") : Range.ZERO,
+                spinXYZ == null ? Range.parse(spin, Range.ZERO, "animation.spin") : Range.ZERO,
                 axis == null ? RotationAxis.Z : new RotationAxis(axis[0], axis[1], axis[2]),
+                rotationXYZ, spinXYZ,
                 ParticleColors.Gradient.parse(t != null ? JmcValues.get(t, "color", "colors") : null, "animation.color"),
                 ParticleColors.Curve.parse(t != null ? JmcValues.get(t, "opacity") : null, "animation.opacity"));
     }

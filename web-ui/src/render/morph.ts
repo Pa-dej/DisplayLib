@@ -109,6 +109,7 @@ export function backgroundAt(from: Background, to: Background, f: number): Backg
   b.position = lerp3(from.position, to.position, f);
   b.scale = lerp3(from.scale, to.scale, f);
   b.translation = lerp3(from.translation, to.translation, f);
+  if (f < 1) b.rotation = rotationAngles(rotationQuaternion(from.rotation).slerp(rotationQuaternion(to.rotation), f));
   b.anchor = [lerp(from.anchor[0], to.anchor[0], f), lerp(from.anchor[1], to.anchor[1], f)];
   b.color = lerpRgb(from.color, to.color, f);
   b.alpha = Math.round(lerp(from.alpha, to.alpha, f));

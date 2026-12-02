@@ -5,7 +5,7 @@ import type { JmcTable, JmcValue } from '../jmc/parser';
 import { richFromJmc, richToJmc } from '../jmc/rich';
 import type { RichText, Vec3, RGB, Easing } from '../model/screen';
 import {
-  type ParticleEffect, type Range, type Stop, type Render, type Emitter, type Motion, type Animation,
+  type ParticleEffect, type Range, type AxisRanges, type Stop, type Render, type Emitter, type Motion, type Animation,
   type RenderType, type Shape, type Billboard, type Viewers, type TextVariant, isFrames, framesOf, textVariants,
   RENDER_TYPES, SHAPES, BILLBOARDS, EASINGS, defaultRender, defaultEmitter, defaultMotion, defaultAnimation,
 } from './model';
@@ -42,6 +42,9 @@ export function tableToEffect(top: JmcTable, fallbackId: string): ParseResult {
     errors.push(`${field}: ожидается число или [min, max], получено ${JSON.stringify(v)}`);
     return fallback;
   };
+  const rotationRange = (v: JmcValue, field: string): Range | AxisRanges => Array.isArray(v) && v.length === 3
+    ? [range(v[0], [0, 0], field + '.x'), range(v[1], [0, 0], field + '.y'), range(v[2], [0, 0], field + '.z')]
+    : range(v, [0, 0], field);
   const color = (v: JmcValue, field: string): string | null => {
     const s = colorString(v);
     if (s != null && parseColor(s) != null) return s;
@@ -143,8 +146,8 @@ export function tableToEffect(top: JmcTable, fallbackId: string): ParseResult {
     animation.endScale = Math.max(0, num(at, 'endScale') ?? 1);
     animation.easing = enumOf<Easing>(EASINGS, str(at, 'easing'), 'LINEAR', 'animation.easing');
     animation.fadeIn = Math.max(0, Math.round(num(at, 'fadeIn') ?? 0));
-    animation.rotation = range(get(at, 'rotation'), [0, 0], 'animation.rotation');
-    animation.spin = range(get(at, 'spin'), [0, 0], 'animation.spin');
+    animation.rotation = rotationRange(get(at, 'rotation'), 'animation.rotation');
+    animation.spin = rotationRange(get(at, 'spin'), 'animation.spin');
     const axis = get(at, 'axis');
     if (Array.isArray(axis)) {
       animation.axis = [0, 1, 2].map((i) => typeof axis[i] === 'number' ? axis[i] : 0) as Vec3;
@@ -390,8 +393,11 @@ export function effectToJmc(e: ParticleEffect): string {
   if (a.endScale !== 1) af.push(['endScale', jnum(a.endScale)]);
   if (a.easing !== 'LINEAR') af.push(['easing', jstr(a.easing)]);
   if (a.fadeIn) af.push(['fadeIn', jnum(a.fadeIn)]);
-  if (!sameR(a.rotation, a0.rotation)) af.push(['rotation', rangeJ(a.rotation)]);
-  if (!sameR(a.spin, a0.spin)) af.push(['spin', rangeJ(a.spin)]);
+  for (const key of ['rotation', 'spin'] as const) {
+    const value = a[key];
+    if (value.length === 3) af.push([key, '[' + value.map(rangeJ).join(', ') + ']']);
+    else if (!sameR(value, [0, 0])) af.push([key, rangeJ(value)]);
+  }
   if (!a.axis.every((v, i) => v === a0.axis[i])) af.push(['axis', vecJ(a.axis)]);
   if (a.color?.length) af.push(['color', stopsJ(a.color, jstr)]);
   if (a.opacity?.length) af.push(['opacity', stopsJ(a.opacity, jnum)]);

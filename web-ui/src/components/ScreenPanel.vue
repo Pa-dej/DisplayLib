@@ -4,6 +4,7 @@ import { computed, ref, watch } from 'vue';
 import type { Screen } from '../model/screen';
 import { defaultBackground, ANCHOR_PRESETS, anchorPresetName, type Vec2 } from '../model/screen';
 import VecInput from './fields/VecInput.vue';
+import RotationSliders from './fields/RotationSliders.vue';
 import ColorInput from './fields/ColorInput.vue';
 import { state, currentDoc, snapshot, touch, deleteCurrent, showScript, scriptNameOf, scriptStatus, scaleScreen, currentIssues } from '../store';
 import { calibration } from '../render/metrics';
@@ -115,6 +116,7 @@ const idBad = computed(() => !/^[A-Za-z0-9_\-]+$/.test(s.value.id));
           </div>
         </div></div>
         <div class="field"><label>translation</label><div><VecInput v-model="s.background.translation" :labels="['x', 'y', 'z']" :step="0.01" /><div class="hint">Дополнительный сдвиг поверх якоря; по x плагин сам добавляет -scaleX/80</div></div></div>
+        <RotationSliders v-model="s.background.rotation" label="rotation" @update:model-value="touch()" />
         <div class="field"><label>text</label><input type="text" :value="s.background.text" @focus="snapshot()" @input="s.background!.text = text($event); touch()" /></div>
       </template>
     </div>

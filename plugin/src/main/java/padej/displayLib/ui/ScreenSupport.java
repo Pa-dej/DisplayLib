@@ -127,6 +127,7 @@ public final class ScreenSupport {
                 .setHoveredBackgroundAlpha(bg.getAlpha())
                 .setTolerance(0.0, 0.0)                     // нулевая зона наведения
                 .setPosition(new WidgetPosition(0, 0, 0))
+                .setRotation(bg.getRotation())
                 .setTranslation(TransformationUtil.createAlignedTranslation(s[0], trAnchored));
     }
 

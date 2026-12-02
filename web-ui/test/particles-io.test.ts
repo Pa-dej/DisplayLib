@@ -4,6 +4,8 @@ import { join } from 'node:path';
 import { parseJmc, type JmcTable } from '../src/jmc/parser';
 import { tableToEffect, effectToJmc, validateEffect } from '../src/particles/io';
 import { newEffect } from '../src/particles/model';
+import { meanRange, sampleRotation } from '../src/particles/rotation';
+import { rotationQuaternion } from '../src/render/rotation';
 
 const DIR = join(__dirname, '../../plugin/src/main/resources/examples/particles');
 const files = readdirSync(DIR).filter((f) => f.endsWith('.jmc'));
@@ -36,6 +38,18 @@ describe('эффекты частиц: .jmc туда и обратно', () => {
     const b = tableToEffect(parseJmc(effectToJmc(a.effect)) as JmcTable, 'axis');
     expect(b.effect.animation).toEqual(a.effect.animation);
     expect(newEffect('legacy').animation.axis).toEqual([0, 0, 1]);
+  });
+  it('сохраняет и применяет независимые углы и скорости вращения X, Y, Z', () => {
+    const src = 'dyn render = { type: "PIXEL" }; dyn animation = { rotation: [20, [30, 40], 10], spin: [2, -4, 8] };';
+    const a = tableToEffect(parseJmc(src) as JmcTable, 'axis');
+    expect(a.errors).toEqual([]);
+    const out = effectToJmc(a.effect);
+    expect(out).toContain('rotation: [20, [30, 40], 10]');
+    expect(out).toContain('spin: [2, -4, 8]');
+    expect(tableToEffect(parseJmc(out) as JmcTable, 'axis').effect.animation).toEqual(a.effect.animation);
+    const sampled = sampleRotation(a.effect.animation, meanRange);
+    const expected = rotationQuaternion([4, -8, 16]).multiply(rotationQuaternion([20, 35, 10]));
+    expect(sampled.at(2).angleTo(expected)).toBeLessThan(0.000001);
   });
   it('ошибки как в плагине', () => {
     const r = tableToEffect(parseJmc('dyn render = { type: "SPARK" }; dyn emitter = { duration: 20 };') as JmcTable, 'x');

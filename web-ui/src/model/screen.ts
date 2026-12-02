@@ -38,7 +38,7 @@ export interface ClickAction {
 
 export type AnimationType = 'PRESET' | 'SCALE' | 'TRANSLATE' | 'ROTATE' | 'TRANSFORM' | 'COMBINED';
 export type Easing = 'LINEAR' | 'EASE_IN' | 'EASE_OUT' | 'EASE_IN_OUT' | 'BOUNCE' | 'ELASTIC';
-export type Preset = 'BOUNCE' | 'SCALE' | 'PULSE' | 'GLOW' | 'WOBBLE' | 'LIFT';
+export type Preset = 'BOUNCE' | 'SCALE' | 'PULSE' | 'GLOW' | 'WOBBLE' | 'SPIN' | 'LIFT';
 
 export interface HoverAnimation {
   type: AnimationType;
@@ -49,8 +49,9 @@ export interface HoverAnimation {
   intensity: number;
   scale: Vec3;
   offset: Vec3;
-  rotation: Vec3;
-  axis: Vec3;
+  rotation: Vec3 | null;
+  /** Ось из старого формата ROTATE. */
+  axis: Vec3 | null;
   translation: Vec3;
   delay: number;
   loop: boolean;
@@ -127,6 +128,7 @@ export interface Background {
   scale: Vec3;
   position: Vec3;
   translation: Vec3;
+  rotation: Vec3;
   text: string;
   /** Точка фона в начале координат экрана: доли ширины/высоты, x слева направо, y снизу вверх. [0.5, 0] - низ по центру. */
   anchor: Vec2;
@@ -176,8 +178,8 @@ export function defaultHoverAnimation(): HoverAnimation {
     intensity: 1.2,
     scale: [1.1, 1.1, 1.0],
     offset: [0, 0.02, 0],
-    rotation: [0, 15, 0],
-    axis: [0, 0, 1],
+    rotation: null,
+    axis: null,
     translation: [0, 0, 0],
     delay: 0,
     loop: false,
@@ -193,6 +195,7 @@ export function defaultBackground(): Background {
     scale: [10, 4, 1],
     position: [0, 0, 0],
     translation: [0, 0, 0],
+    rotation: [0, 0, 0],
     text: ' ',
     anchor: [0.5, 0],
   };

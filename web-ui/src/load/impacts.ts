@@ -1,7 +1,7 @@
 // Опции эффекта частиц, у которых есть дешёвый вариант, и сравнение нагрузки «было / стало».
 // Без Vue и DOM: используется и в Web Worker (счёт), и в интерфейсе (применить совет).
 import type { ParticleEffect } from '../particles/model';
-import { cloneEffect, isFrames, textVariants, type FramesText } from '../particles/model';
+import { cloneEffect, isFrames, spinSpeedBound, textVariants, type FramesText } from '../particles/model';
 import { particleLoad } from './particles';
 import type { LoadReport, LoadAssumptions } from './score';
 
@@ -39,7 +39,7 @@ export const CANDIDATES: Candidate[] = [
   { key: 'lifetime', when: (e) => e.motion.lifetime[1] >= 6, suggestion: (e) => { const a = Math.max(1, Math.round(e.motion.lifetime[0] / 2)), b = Math.max(1, Math.round(e.motion.lifetime[1] / 2)); return `lifetime: ${a === b ? a : a + '…' + b} (вдвое короче)`; }, changesLook: true,
     apply: (e) => { e.motion.lifetime = [Math.max(1, Math.round(e.motion.lifetime[0] / 2)), Math.max(1, Math.round(e.motion.lifetime[1] / 2))]; } },
   { key: 'frameInterval', when: (e) => e.render.type === 'TEXT' && loopFrames(e).length > 0, suggestion: () => 'frameInterval вдвое больше (кадры вдвое реже)', changesLook: true, apply: (e) => { for (const v of loopFrames(e)) v.frameInterval *= 2; } },
-  { key: 'spin', when: (e) => e.animation.spin[0] !== 0 || e.animation.spin[1] !== 0, suggestion: () => 'spin: 0 (без вращения)', changesLook: true, apply: (e) => { e.animation.spin = [0, 0]; } },
+  { key: 'spin', when: (e) => spinSpeedBound(e.animation.spin) > 0, suggestion: () => 'spin: 0 (без вращения)', changesLook: true, apply: (e) => { e.animation.spin = [0, 0]; } },
   { key: 'fadeIn', when: (e) => e.animation.fadeIn > 0, suggestion: () => 'fadeIn: 0', changesLook: true, apply: (e) => { e.animation.fadeIn = 0; } },
   { key: 'color', when: (e) => !!e.animation.color && e.animation.color.length > 1, suggestion: () => 'постоянный цвет вместо градиента', changesLook: true,
     apply: (e) => { e.render.colors = [e.animation.color![0].value]; e.animation.color = null; } },

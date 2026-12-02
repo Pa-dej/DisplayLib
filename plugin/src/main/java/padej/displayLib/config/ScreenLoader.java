@@ -1,5 +1,7 @@
 package padej.displayLib.config;
 
+import padej.displayLib.ui.WidgetRotation;
+
 import me.padej.jumper.interp.Config;
 import me.padej.jumper.parser.ParseError;
 import me.padej.jumper.runtime.JTable;
@@ -260,6 +262,8 @@ public class ScreenLoader {
 
         float[] translation = floats(data, 3, "translation");
         if (translation != null) bg.setTranslation(translation);
+        float[] rotation = floats(data, 3, "rotation");
+        if (rotation != null) bg.setRotation(new WidgetRotation(rotation[0], rotation[1], rotation[2]));
 
         // anchor: "CENTER" | [0.5, 0.5] - какая точка фона стоит в начале координат экрана
         Object anchorRaw = get(data, "anchor", "pivot", "origin");

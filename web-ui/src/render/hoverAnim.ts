@@ -4,7 +4,9 @@
 // Плагин: масштаб и смещение при duration <= 10 отдаёт клиенту (линейная интерполяция),
 // при большей длительности ведёт сам с easing; поворот всегда через клиента (линейно).
 // Всё применяется вокруг якоря сущности (у текста - низ по центру), как в игре.
+import { MathUtils, Quaternion } from 'three';
 import type { HoverAnimation, Easing, Vec3 } from '../model/screen';
+import { rotationAxis, rotationQuaternion } from './rotation';
 
 /** Дельты трансформации относительно обычного состояния. */
 export interface HoverDelta {
@@ -12,38 +14,45 @@ export interface HoverDelta {
   mul: Vec3;
   /** Смещение translation (в локальных блоках сущности). */
   offset: Vec3;
-  /** Поворот, градусы, вокруг оси axis (единичной). */
-  angle: number;
-  axis: Vec3;
+  rotation: Quaternion;
 }
 
-export const IDENTITY: HoverDelta = { mul: [1, 1, 1], offset: [0, 0, 0], angle: 0, axis: [0, 1, 0] };
+export const IDENTITY: HoverDelta = { mul: [1, 1, 1], offset: [0, 0, 0], rotation: new Quaternion() };
 
 export function isIdentity(d: HoverDelta): boolean {
-  return d.mul.every((v) => v === 1) && d.offset.every((v) => v === 0) && d.angle === 0;
+  return d.mul.every((v) => v === 1) && d.offset.every((v) => v === 0) && d.rotation.angleTo(IDENTITY.rotation) === 0;
 }
 
-function norm(a: Vec3): Vec3 {
-  const l = Math.hypot(a[0], a[1], a[2]) || 1;
-  return [a[0] / l, a[1] / l, a[2] / l];
+export function hoverRotationAngles(a: HoverAnimation): Vec3 {
+  if (a.rotation) return a.rotation;
+  if (a.type === 'ROTATE') return [0, 15, 0];
+  if (a.type === 'PRESET' && (a.preset === 'WOBBLE' || a.preset === 'SPIN')) return [0, 15 * a.intensity, 0];
+  return [0, 0, 0];
+}
+
+export function hoverRotation(a: HoverAnimation): Quaternion {
+  const angles = hoverRotationAngles(a);
+  return a.axis
+    ? new Quaternion().setFromAxisAngle(rotationAxis(a.axis, [0, 1, 0]), MathUtils.degToRad(angles[1]))
+    : rotationQuaternion(angles);
 }
 
 /** Целевые дельты для анимации (COMBINED - объединение эффектов). */
 export function targetOf(a: HoverAnimation | null | undefined): HoverDelta {
   if (!a) return IDENTITY;
-  const d: HoverDelta = { mul: [1, 1, 1], offset: [0, 0, 0], angle: 0, axis: [0, 1, 0] };
+  const d: HoverDelta = { mul: [1, 1, 1], offset: [0, 0, 0], rotation: new Quaternion() };
   const merge = (e: HoverAnimation) => {
     switch (e.type) {
       case 'PRESET':
         if (e.preset === 'BOUNCE' || e.preset === 'SCALE' || e.preset === 'PULSE') { d.mul = [d.mul[0] * e.intensity, d.mul[1] * e.intensity, d.mul[2]]; }
         else if (e.preset === 'LIFT') d.offset = [d.offset[0], d.offset[1] + 0.02 * e.intensity, d.offset[2]];
-        else if (e.preset === 'WOBBLE') { d.angle += 15 * e.intensity; d.axis = [0, 1, 0]; }
+        else if (e.preset === 'WOBBLE' || e.preset === 'SPIN') d.rotation = hoverRotation(e);
         break; // GLOW - только у предметов, трансформацию не меняет
       case 'SCALE': d.mul = [d.mul[0] * e.scale[0], d.mul[1] * e.scale[1], d.mul[2] * e.scale[2]]; break;
       case 'TRANSLATE': d.offset = [d.offset[0] + e.offset[0], d.offset[1] + e.offset[1], d.offset[2] + e.offset[2]]; break;
-      case 'ROTATE': d.angle += e.rotation[1]; d.axis = norm(e.axis); break;
+      case 'ROTATE': d.rotation = hoverRotation(e); break;
       case 'TRANSFORM':
-        // плагин ставит абсолютную трансформацию; в превью приближаем как множитель к базовому масштабу и смещение
+        d.rotation = hoverRotation(e);
         d.mul = [d.mul[0] * e.scale[0], d.mul[1] * e.scale[1], d.mul[2] * e.scale[2]];
         d.offset = [d.offset[0] + e.translation[0], d.offset[1] + e.translation[1], d.offset[2] + e.translation[2]];
         break;
@@ -61,7 +70,7 @@ export function durationMs(a: HoverAnimation | null | undefined): number {
 
 /** Easing, как в EasedAnimation.Easing плагина. Короткие (≤10 тиков) анимации клиент ведёт линейно. */
 export function easingOf(a: HoverAnimation | null | undefined): (t: number) => number {
-  if (!a || a.duration <= 10 || a.type === 'ROTATE') return (t) => t;
+  if (!a || a.duration <= 10 || a.type === 'ROTATE' || a.type === 'TRANSFORM') return (t) => t;
   return EASINGS[a.easing] ?? ((t) => t);
 }
 
@@ -85,8 +94,7 @@ export function lerpDelta(a: HoverDelta, b: HoverDelta, f: number): HoverDelta {
   return {
     mul: [l(a.mul[0], b.mul[0]), l(a.mul[1], b.mul[1]), l(a.mul[2], b.mul[2])],
     offset: [l(a.offset[0], b.offset[0]), l(a.offset[1], b.offset[1]), l(a.offset[2], b.offset[2])],
-    angle: l(a.angle, b.angle),
-    axis: b.angle !== 0 ? b.axis : a.axis,
+    rotation: a.rotation.clone().slerp(b.rotation, f),
   };
 }
 

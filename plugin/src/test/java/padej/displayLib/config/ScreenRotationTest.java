@@ -2,6 +2,7 @@ package padej.displayLib.config;
 
 import me.padej.jumper.interp.Config;
 import me.padej.jumper.runtime.JTable;
+import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.junit.jupiter.api.Test;
 import padej.displayLib.ui.WidgetRotation;
@@ -9,6 +10,18 @@ import padej.displayLib.ui.WidgetRotation;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class ScreenRotationTest {
+    @Test
+    void hoverRotationUsesEulerAnglesOrAnExplicitLegacyAxis() {
+        var animation = new HoverAnimation().setType(HoverAnimation.AnimationType.ROTATE)
+                .setRotation(new float[]{20, 35, 10});
+        var angles = new WidgetRotation(20, 35, 10);
+        assertEquals(1, Math.abs(animation.rotationQuaternion(false).dot(angles.quaternion(false))), 0.00001);
+        assertEquals(1, Math.abs(animation.rotationQuaternion(true).dot(angles.quaternion(true))), 0.00001);
+        animation.setAxis(new float[]{1, 0, 0});
+        Quaternionf legacy = new Quaternionf().rotationX((float) Math.toRadians(35));
+        assertEquals(1, Math.abs(animation.rotationQuaternion(false).dot(legacy)), 0.00001);
+    }
+
     @Test
     void loadsEulerAnglesAndLegacyRoll() {
         var tilted = new WidgetDefinition();
