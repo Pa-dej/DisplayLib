@@ -18,10 +18,10 @@ function setAngle(index: number, event: Event) {
 </script>
 
 <template>
-  <div v-for="(axis, i) in axes" :key="axis" class="field">
+  <div v-for="(axis, i) in axes" :key="axis" class="field rotation-field">
     <label>{{ label }} {{ axis }}<slot name="label" :index="i" /></label>
-    <div class="row">
-      <input type="range" class="grow" :min="-limit" :max="limit" step="1"
+    <div class="rotation-controls">
+      <input type="range" :min="-limit" :max="limit" step="1"
         :aria-label="label + ' ' + axis" :value="modelValue[i]"
         @pointerdown="snapshot()" @focus="snapshot()" @input="setAngle(i, $event)" />
       <output>{{ Math.round(modelValue[i] * 100) / 100 }}{{ unit }}</output>
@@ -30,5 +30,14 @@ function setAngle(index: number, event: Event) {
 </template>
 
 <style scoped>
-output { min-width: 62px; text-align: right; font-variant-numeric: tabular-nums; }
+.rotation-field { grid-template-columns: min(112px, 35%) minmax(0, 1fr); }
+.rotation-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 8ch;
+  align-items: center;
+  gap: 8px;
+  padding-inline-end: 8px;
+}
+input[type=range] { width: 100%; min-width: 0; margin-inline: 0; }
+output { text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
 </style>
