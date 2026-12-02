@@ -61,6 +61,7 @@ export function tableToScreen(data: JmcTable, fileName: string): ToModelResult {
     const p = nums(bg, 3, 'position'); if (p) b.position = p as Vec3;
     const t = str(bg, 'text'); if (t != null) b.text = t;
     const trn = nums(bg, 3, 'translation'); if (trn) b.translation = trn as Vec3;
+    const rot = nums(bg, 3, 'rotation'); if (rot) b.rotation = rot as Vec3;
     const an = get(bg, 'anchor', 'pivot', 'origin');
     if (typeof an === 'string') { const p = ANCHOR_PRESETS.find((x) => x.name === an.trim().toUpperCase().replace(/-/g, '_')); if (p) b.anchor = [...p.value] as Vec2; else warnings.push(`anchor '${an}' неизвестен, BOTTOM`); }
     else { const av = nums(bg, 2, 'anchor', 'pivot', 'origin'); if (av) b.anchor = av as Vec2; }
@@ -197,10 +198,13 @@ function parseAnim(d: JmcTable, warnings: string[]): HoverAnimation | null {
   const de = num(d, 'delay'); if (de != null) a.delay = Math.trunc(de);
   const lo = bool(d, 'loop'); if (lo != null) a.loop = lo;
   const lc = num(d, 'loopCount', 'loop_count'); if (lc != null) a.loopCount = Math.trunc(lc);
-  const pr = str(d, 'preset'); if (pr != null) { const e = enumValue(['BOUNCE', 'SCALE', 'PULSE', 'GLOW', 'WOBBLE', 'LIFT'] as const, pr); if (e) a.preset = e; }
+  const pr = str(d, 'preset'); if (pr != null) { const e = enumValue(['BOUNCE', 'SCALE', 'PULSE', 'GLOW', 'WOBBLE', 'SPIN', 'LIFT'] as const, pr); if (e) a.preset = e; }
   const inten = num(d, 'intensity'); if (inten != null) a.intensity = inten;
-  for (const k of ['scale', 'offset', 'rotation', 'axis', 'translation'] as const) { const v = nums(d, 3, k); if (v) a[k] = v as Vec3; }
+  for (const k of ['scale', 'offset', 'translation'] as const) { const v = nums(d, 3, k); if (v) a[k] = v as Vec3; }
+  a.rotation = nums(d, 3, 'rotation') as Vec3 | null;
+  a.axis = nums(d, 3, 'axis') as Vec3 | null;
   const ang = num(d, 'angle'); if (ang != null) a.rotation = [0, ang, 0];
+  if (ang != null) a.axis ??= [0, 1, 0];
   const ef = list(d, 'effects');
   if (ef) for (const e of ef) if (e && typeof e === 'object' && !Array.isArray(e)) { const x = parseAnim(e as JmcTable, warnings); if (x) a.effects.push(x); }
   return a;

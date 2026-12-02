@@ -4,6 +4,7 @@ import me.padej.jumper.interp.Config;
 import me.padej.jumper.runtime.JTable;
 import org.joml.Vector3f;
 import org.junit.jupiter.api.Test;
+import padej.displayLib.ui.WidgetRotation;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -63,6 +64,19 @@ class ParticleEffectTest {
         var transformedCenter = center.mul(t.getScale()).rotate(t.getLeftRotation()).add(t.getTranslation());
         assertEquals(0, transformedCenter.length(), 0.00001);
         assertEquals(-1, t.getLeftRotation().transform(new Vector3f(1, 0, 0)).z, 0.00001);
+    }
+
+    @Test
+    void samplesAndAppliesIndependentAngularRates() {
+        var animation = parse("""
+                dyn render = { text: "*" };
+                dyn animation = { rotation: [20, [30, 40], 10], spin: [2, -4, 8] };
+                """).animation();
+        assertEquals(new Range(30, 40), animation.rotationXYZ().y());
+        var rotation = animation.sampleRotation(new java.util.Random(1));
+        assertEquals(14, rotation.speedBound(), 0.00001);
+        var expected = new WidgetRotation(4, -8, 16).quaternion(false).mul(rotation.initial());
+        assertEquals(1, Math.abs(rotation.at(2).dot(expected)), 0.00001);
     }
 
     @Test

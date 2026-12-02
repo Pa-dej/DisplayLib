@@ -295,7 +295,9 @@ export class ScreenScene {
     } else if (m.plan.bg.from && m.plan.bg.to && this.bgNode) {
       const b = backgroundAt(m.plan.bg.from, m.plan.bg.to, f);
       this.bgNode.group.position.copy(this.worldPos(b.position, calibration.textDepthOffset));
-      this.bgNode.base.scale = [b.scale[0], b.scale[1], 1]; this.applyDelta(this.bgNode, IDENTITY);
+      this.bgNode.base.rotation = b.rotation;
+      this.bgNode.base.scale = b.scale;
+      this.applyDelta(this.bgNode, IDENTITY);
     } else if (m.plan.bg.from && !m.plan.bg.to && this.bgNode) {
       this.bgNode.base.scale = [m.plan.bg.from.scale[0] * (1 - f), m.plan.bg.from.scale[1] * (1 - f), 1]; this.applyDelta(this.bgNode, IDENTITY);
     } else if (m.bgExtra && m.plan.bg.to) {
@@ -436,7 +438,7 @@ export class ScreenScene {
       n.hit.position.y += b.tr[1] + hc;
       n.hit.position.z += b.tr[2];
     }
-    if (d.angle) q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(d.axis[0] * xs, d.axis[1], d.axis[2]).normalize(), THREE.MathUtils.degToRad(d.angle)));
+    q.multiply(d.rotation);
     n.pivot.quaternion.copy(q);
   }
 
@@ -536,7 +538,7 @@ export class ScreenScene {
     const wBlocks = L.bgW * calibration.px * b.scale[0], hBlocks = L.bgH * calibration.px * b.scale[1];
     const ax = -(b.anchor[0] - 0.5) * wBlocks, ay = -b.anchor[1] * hBlocks;
     const tr: [number, number, number] = [-b.scale[0] / 80 + b.translation[0] + ax, b.translation[1] + ay, b.translation[2]];
-    return this.textNode('__background', texture, L.bgW, L.bgH, b.scale, tr, b.position, calibration.textDepthOffset, null, false);
+    return this.textNode('__background', texture, L.bgW, L.bgH, b.scale, tr, b.position, calibration.textDepthOffset, null, false, b.rotation);
   }
 
   private textNode(uid: string, texture: THREE.Texture, bgW: number, bgH: number, scale: [number, number, number], tr: [number, number, number],

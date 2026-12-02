@@ -11,6 +11,7 @@ import ListInput from './ListInput.vue';
 import RichTextInput from '../fields/RichTextInput.vue';
 import MaterialInput from '../fields/MaterialInput.vue';
 import VecInput from '../fields/VecInput.vue';
+import RotationSliders from '../fields/RotationSliders.vue';
 import ColorInput from '../fields/ColorInput.vue';
 import ColorPicker from '../fields/ColorPicker.vue';
 import LoadMark from '../load/LoadMark.vue';
@@ -18,7 +19,8 @@ import FramesEditor from '../fields/FramesEditor.vue';
 import { useReorder, moveItem } from '../../reorder';
 import { compile, transformPlan } from '../../particles/sim';
 import { parseColor } from '../../particles/colors';
-import { cloneEffect } from '../../particles/model';
+import { cloneEffect, spinSpeedBound } from '../../particles/model';
+import { meanRange, rotationRanges } from '../../particles/rotation';
 import { snapshot, touch } from '../../store';
 import { currentEffect, currentEffectDoc, currentEffectErrors, setEffectId } from '../../particles/store';
 import { RENDER_TYPES, SHAPES, BILLBOARDS, EASINGS, burstCount, isFrames, framesOf, textVariants, type RenderType, type Stop, type TextVariant, type FramesText } from '../../particles/model';
@@ -30,6 +32,15 @@ const r = computed(() => e.value.render);
 const em = computed(() => e.value.emitter);
 const mo = computed(() => e.value.motion);
 const an = computed(() => e.value.animation);
+const rotationAngles = computed(() => rotationRanges(an.value, 'rotation').map(meanRange) as Vec3);
+const spinAngles = computed(() => rotationRanges(an.value, 'spin').map(meanRange) as Vec3);
+function setRotation(key: 'rotation' | 'spin', angles: Vec3, index: number) {
+  const ranges = rotationRanges(an.value, key);
+  const updated: typeof ranges = [...ranges];
+  updated[index] = [angles[index], angles[index]];
+  an.value[key] = updated;
+  touch();
+}
 
 const RENDER_HINT: Record<RenderType, string> = {
   PIXEL: 'Цветной квадрат (TextDisplay с пробелом и фоном) - самый дешёвый для клиента, цвет плавно меняется.',
@@ -139,7 +150,7 @@ const load = computed(() => {
   const start = parseColor(eff.render.colors[0] ?? '#ffffff') ?? 0xffffffff;
   const count = (easing: typeof eff.animation.easing) => {
     const x = cloneEffect(eff); x.animation.easing = easing;
-    return transformPlan(compile(x), mean(eff.animation.scale), start, colored, (Math.abs(eff.animation.spin[0]) + Math.abs(eff.animation.spin[1])) / 2, life).length;
+    return transformPlan(compile(x), mean(eff.animation.scale), start, colored, spinSpeedBound(eff.animation.spin), life).length;
   };
   return { current: count(eff.animation.easing), linear: count('LINEAR'), eased: count(eff.animation.easing === 'LINEAR' ? 'EASE_IN' : eff.animation.easing) };
 });
@@ -316,9 +327,10 @@ const blockNames = ITEM_NAMES;
           </template>
         </template>
         <div class="field"><label title="Тиков на рост от 0 до размера в начале жизни">fadeIn<LoadMark k="fadeIn" /></label><NumInput v-model="an.fadeIn" :int="true" :step="1" :min="0" /></div>
-        <div class="field"><label title="Ось для rotation и spin в локальных координатах частицы">axis</label><VecInput v-model="an.axis" :labels="['X', 'Y', 'Z']" :step="0.1" /></div>
-        <div class="field"><label title="Начальный поворот вокруг axis, градусов">rotation</label><RangeInput v-model="an.rotation" :step="5" unit="°" /></div>
-        <div class="field"><label title="Вращение, градусов за тик">spin<LoadMark k="spin" /></label><RangeInput v-model="an.spin" :step="1" unit="°/т" /></div>
+        <RotationSliders :model-value="rotationAngles" label="rotation" @update:model-value="(angles, i) => setRotation('rotation', angles, i)" />
+        <RotationSliders :model-value="spinAngles" label="spin" unit="°/т" @update:model-value="(angles, i) => setRotation('spin', angles, i)">
+          <template #label="{ index }"><LoadMark v-if="index === 0" k="spin" /></template>
+        </RotationSliders>
         <template v-if="textual">
           <div class="field stack"><label title="Множитель непрозрачности по доле жизни">opacity<LoadMark k="opacity" /></label>
             <StopsEditor v-model="an.opacity as any" kind="number" :defaults="OPACITY_DEFAULT" :max="1" /></div>

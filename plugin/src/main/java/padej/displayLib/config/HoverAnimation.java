@@ -4,6 +4,7 @@ import org.bukkit.util.Transformation;
 import org.joml.AxisAngle4f;
 import org.joml.Vector3f;
 import org.joml.Quaternionf;
+import padej.displayLib.ui.WidgetRotation;
 
 /**
  * Конфигурация анимации при наведении на виджет.
@@ -132,6 +133,8 @@ public class HoverAnimation {
     // Для ROTATE
     private float[] rotation = {0.0f, 15.0f, 0.0f}; // градусы
     private float[] axis = {0.0f, 1.0f, 0.0f}; // ось поворота
+    private boolean useAxisAngle;
+    private boolean rotationConfigured;
     
     // Для TRANSFORM
     private float[] translation = {0.0f, 0.0f, 0.0f};
@@ -214,18 +217,10 @@ public class HoverAnimation {
                 );
             }
             case ROTATE -> {
-                AxisAngle4f rotationAngle = new AxisAngle4f(
-                    (float) Math.toRadians(rotation[1]), // угол в радианах
-                    axis[0], axis[1], axis[2] // ось
-                );
-                return new Transformation(
-                    originalTranslation,
-                    rotationAngle,
-                    originalScale,
-                    new AxisAngle4f()
-                );
+                return rotationTransformation(originalTranslation, originalScale, new Quaternionf(), false);
             }
             case TRANSFORM -> {
+                if (rotationConfigured) return rotationTransformation(originalTranslation, originalScale, new Quaternionf(), false);
                 return new Transformation(
                     new Vector3f(translation[0], translation[1], translation[2]),
                     new AxisAngle4f(leftRotation[3], leftRotation[0], leftRotation[1], leftRotation[2]),
@@ -247,9 +242,24 @@ public class HoverAnimation {
     }
 
     /** Ось поворота в локальных координатах сущности: у ItemDisplay кадр развёрнут на 180° вокруг Y (yaw + 180), X и Z меняют знак. */
-    private static Quaternionf rotationFor(org.bukkit.entity.Display display, float degrees, float ax, float ay, float az) {
-        boolean item = display instanceof org.bukkit.entity.ItemDisplay;
+    private static Quaternionf rotationFor(boolean item, float degrees, float ax, float ay, float az) {
+        if (ax == 0 && ay == 0 && az == 0) ay = 1;
         return new Quaternionf().rotateAxis((float) Math.toRadians(degrees), item ? -ax : ax, ay, item ? -az : az);
+    }
+
+    Quaternionf rotationQuaternion(boolean item) {
+        if (type == AnimationType.TRANSFORM && !rotationConfigured) return new Quaternionf();
+        float y = type == AnimationType.PRESET && !rotationConfigured ? 15.0f * intensity : rotation[1];
+        if (useAxisAngle) return rotationFor(item, y, axis[0], axis[1], axis[2]);
+        return new WidgetRotation(rotation[0], y, rotation[2]).quaternion(item);
+    }
+
+    private Transformation rotationTransformation(Vector3f originalTranslation, Vector3f originalScale, Quaternionf base, boolean item) {
+        boolean transform = type == AnimationType.TRANSFORM;
+        Vector3f targetTranslation = transform
+                ? new Vector3f(originalTranslation).add(translation[0], translation[1], translation[2]) : originalTranslation;
+        Vector3f targetScale = transform ? new Vector3f(originalScale).mul(scale[0], scale[1], scale[2]) : originalScale;
+        return new Transformation(targetTranslation, composed(base, rotationQuaternion(item)), targetScale, new Quaternionf());
     }
 
     private static Quaternionf composed(Quaternionf base, Quaternionf hover) {
@@ -298,14 +308,9 @@ public class HoverAnimation {
                         padej.displayLib.utils.EasedAnimation.animateTranslation(display, originalTranslation, targetTranslation, duration, easingFn);
                     }
                 }
-                case ROTATE -> {
-                    Quaternionf targetRotation = composed(base, rotationFor(display, rotation[1], axis[0], axis[1], axis[2]));
-                    org.bukkit.util.Transformation targetTransform = new org.bukkit.util.Transformation(
-                        originalTranslation,
-                        targetRotation,
-                        originalScale,
-                        new Quaternionf()
-                    );
+                case ROTATE, TRANSFORM -> {
+                    Transformation targetTransform = rotationTransformation(originalTranslation, originalScale, base,
+                            display instanceof org.bukkit.entity.ItemDisplay);
                     // Используем стандартную интерполяцию для поворотов
                     padej.displayLib.utils.Animation.applyTransformationWithInterpolation(display, targetTransform, duration);
                 }
@@ -353,7 +358,7 @@ public class HoverAnimation {
                         padej.displayLib.utils.EasedAnimation.animateTranslation(display, currentTranslation, originalTranslation, duration, easingFn);
                     }
                 }
-                case ROTATE -> {
+                case ROTATE, TRANSFORM -> {
                     Quaternionf originalRotation = new Quaternionf(base);
                     // Для простоты используем прямое применение трансформации
                     org.bukkit.util.Transformation originalTransform = new org.bukkit.util.Transformation(
@@ -420,7 +425,7 @@ public class HoverAnimation {
                 }
             }
             case WOBBLE, SPIN -> {
-                Quaternionf targetRotation = composed(base, rotationFor(display, 15.0f * intensity, 0.0f, 1.0f, 0.0f));
+                Quaternionf targetRotation = composed(base, rotationQuaternion(display instanceof org.bukkit.entity.ItemDisplay));
                 org.bukkit.util.Transformation targetTransform = new org.bukkit.util.Transformation(
                     originalTranslation,
                     targetRotation,
@@ -494,6 +499,9 @@ public class HoverAnimation {
                 return new Transformation(newTranslation, new AxisAngle4f(), originalScale, new AxisAngle4f());
             }
             case WOBBLE, SPIN -> {
+                if (rotationConfigured) {
+                    return new Transformation(originalTranslation, rotationQuaternion(false), originalScale, new Quaternionf());
+                }
                 AxisAngle4f rotationAngle = new AxisAngle4f(
                     (float) Math.toRadians(10.0f * intensity),
                     0.0f, 1.0f, 0.0f
@@ -541,10 +549,10 @@ public class HoverAnimation {
     public HoverAnimation setOffset(float[] offset) { this.offset = offset; return this; }
     
     public float[] getRotation() { return rotation; }
-    public HoverAnimation setRotation(float[] rotation) { this.rotation = rotation; return this; }
+    public HoverAnimation setRotation(float[] rotation) { this.rotation = rotation; this.rotationConfigured = true; return this; }
     
     public float[] getAxis() { return axis; }
-    public HoverAnimation setAxis(float[] axis) { this.axis = axis; return this; }
+    public HoverAnimation setAxis(float[] axis) { this.axis = axis; this.useAxisAngle = true; return this; }
     
     public int getDelay() { return delay; }
     public HoverAnimation setDelay(int delay) { this.delay = delay; return this; }

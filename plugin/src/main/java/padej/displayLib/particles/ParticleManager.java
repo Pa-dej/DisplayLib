@@ -496,12 +496,11 @@ public final class ParticleManager implements Listener {
         // первый отрезок движения - до появления: его длина нужна сущности как teleportDuration
         ParticleSim.Segment first = ParticleSim.planSegment(body, effect.motion(),
                 effect.motion().collide() ? solidIn(world) : null, effect.keyframeTicks());
-        double scale = piece != null && piece.scale() != null ? piece.scale() : effect.animation().scale().sample(r);
-        double rotation = effect.animation().rotation().sample(r);
-        double spin = effect.animation().spin().sample(r);
+        ParticleEffect.Animation anim = effect.animation();
+        double scale = piece != null && piece.scale() != null ? piece.scale() : anim.scale().sample(r);
+        ParticleEffect.Rotation rotation = anim.sampleRotation(r);
 
         ParticleEffect.Render render = effect.render();
-        ParticleEffect.Animation anim = effect.animation();
         float yaw = piece != null ? piece.yaw() : 0;
         Location at = new Location(world, body.x, body.y, body.z, yaw, 0);
         float[] center = {0, 0, 0};
@@ -554,7 +553,7 @@ public final class ParticleManager implements Listener {
                     d.text(Component.text(" "));
                     d.setBackgroundColor(Color.fromARGB(color0));
                     d.setTransformation(LiveParticle.transformation(true, center, ParticleSim.scaleAt(anim, scale, 0, 1),
-                            anim.axis().quaternion(rotation)));
+                            rotation.initial()));
                 });
             }
             case ITEM -> {
@@ -588,7 +587,7 @@ public final class ParticleManager implements Listener {
                 return null;
             }
         }
-        LiveParticle particle = new LiveParticle(e, entity, world, body, life, scale, rotation, spin, center, now,
+        LiveParticle particle = new LiveParticle(e, entity, world, body, life, scale, rotation, center, now,
                 render.type() == ParticleEffect.RenderType.PIXEL, baseText, startColor,
                 textVariant != null && textVariant.animated() ? textVariant : null, frameStart, textRecolor);
         particle.planned = first;
@@ -608,10 +607,10 @@ public final class ParticleManager implements Listener {
     }
 
     /** Вид в момент появления (с fadeIn - нулевой размер). */
-    private static org.bukkit.util.Transformation initial(ParticleEffect effect, double scale, double rotation, float[] center) {
+    private static org.bukkit.util.Transformation initial(ParticleEffect effect, double scale, ParticleEffect.Rotation rotation, float[] center) {
         ParticleEffect.Animation animation = effect.animation();
         return LiveParticle.transformation(false, center, ParticleSim.scaleAt(animation, scale, 0, 1),
-                animation.axis().quaternion(rotation));
+                rotation.initial());
     }
 
     private BlockData blockData(ParticleEffect effect, String spec) {

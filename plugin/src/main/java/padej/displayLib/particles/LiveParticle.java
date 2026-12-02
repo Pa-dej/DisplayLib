@@ -37,8 +37,7 @@ final class LiveParticle {
     ParticleSim.Segment planned;
     final int life;
     final double startScale;
-    final double startRotation;
-    final double spin;
+    final ParticleEffect.Rotation rotation;
     /** Точка в локальных координатах сущности, вокруг которой она масштабируется и вращается (центр картинки) */
     final float centerX, centerY, centerZ;
     /** Квадрат-фон (PIXEL): своя трансформация, цвет - фон сущности */
@@ -64,19 +63,13 @@ final class LiveParticle {
     int transformSegment;
     /** Возраст, к которому относится последняя отправленная трансформация */
     int sentAge;
-    double sentScale = Double.NaN, sentRotation = Double.NaN;
+    double sentScale = Double.NaN;
     boolean dead;
     /** Поворот сущности (FIXED-текст смотрит в эту сторону); сохраняется при телепортах */
     float yaw;
 
     LiveParticle(ParticleEmission emission, ParticleView view, World world, ParticleSim.Body body, int life,
-                 double startScale, double startRotation, double spin, float[] center, int spawnTick,
-                 boolean pixel, Component baseText, int startColor) {
-        this(emission, view, world, body, life, startScale, startRotation, spin, center, spawnTick, pixel, baseText, startColor, null, 0, baseText != null);
-    }
-
-    LiveParticle(ParticleEmission emission, ParticleView view, World world, ParticleSim.Body body, int life,
-                 double startScale, double startRotation, double spin, float[] center, int spawnTick,
+                 double startScale, ParticleEffect.Rotation rotation, float[] center, int spawnTick,
                  boolean pixel, Component baseText, int startColor, ParticleEffect.TextVariant frames, int frameStart, boolean recolor) {
         this.frames = frames;
         this.frameStart = frameStart;
@@ -93,14 +86,12 @@ final class LiveParticle {
         this.body = body;
         this.life = life;
         this.startScale = startScale;
-        this.startRotation = startRotation;
-        this.spin = spin;
+        this.rotation = rotation;
         this.centerX = center[0];
         this.centerY = center[1];
         this.centerZ = center[2];
         this.spawnTick = spawnTick;
         this.sentScale = ParticleSim.scaleAt(emission.effect.animation(), startScale, 0, life);
-        this.sentRotation = startRotation;
     }
 
     /**
@@ -199,10 +190,11 @@ final class LiveParticle {
         ParticleEffect.Animation animation = emission.effect.animation();
         int visual = age - 1;
         int steps = life - visual;
+        double spin = rotation.speedBound();
         if (spin != 0) {
             // поворот за кадр (от последней отправленной трансформации) - меньше 180°,
             // иначе клиент повернёт кратчайшим путём, в обратную сторону
-            int maxSpan = Math.max(1, (int) (170 / Math.abs(spin)));
+            int maxSpan = Math.max(1, (int) (170 / spin));
             steps = Math.min(steps, Math.max(1, maxSpan - (visual - sentAge)));
         }
         if (steps <= 0) {
@@ -216,8 +208,7 @@ final class LiveParticle {
         int target = visual + steps;
         nextTransform = age + steps;
         double s = ParticleSim.scaleAt(animation, startScale, target, life);
-        double r = ParticleSim.rotationAt(startRotation, spin, target);
-        boolean transformChanged = s != sentScale || r != sentRotation;
+        boolean transformChanged = s != sentScale || spin != 0;
         // цвет фона и прозрачность текста клиент интерполирует вместе с трансформацией
         int c = entity instanceof TextDisplay ? ParticleSim.colorAt(animation, startColor, target, life) : sentColor;
         boolean colorChanged = c != sentColor;
@@ -226,9 +217,8 @@ final class LiveParticle {
             entity.setInterpolationDuration(steps);
             if (transformChanged) {
                 entity.setTransformation(transformation(pixel, new float[]{centerX, centerY, centerZ}, s,
-                        animation.axis().quaternion(r)));
+                        rotation.at(target)));
                 sentScale = s;
-                sentRotation = r;
             }
             if (colorChanged) applyColor((TextDisplay) entity, c, sentColor);
             sentColor = c;
