@@ -104,12 +104,12 @@ final class LiveParticle {
     }
 
     /**
-     * Трансформация с размером {@code s} и углом {@code deg} (вокруг локальной Z), масштаб и поворот -
+     * Трансформация с размером {@code s} и поворотом {@code q}. Масштаб и поворот -
      * вокруг центра картинки {@code center}: T = -R·(S·c), так что центр остаётся в точке сущности.
      */
-    static Transformation transformation(boolean pixel, float[] center, double s, double deg) {
-        if (pixel) return pixelTransformation(s, deg);
-        return transformation(center, s, deg);
+    static Transformation transformation(boolean pixel, float[] center, double s, Quaternionf q) {
+        if (pixel) return pixelTransformation(s, q);
+        return transformation(center, s, q);
     }
 
     /**
@@ -118,22 +118,24 @@ final class LiveParticle {
      * со сдвигом делает из него единичный квадрат (приём из text-display-experiments Heledron).
      */
     static Transformation pixelTransformation(double s, double deg) {
+        return pixelTransformation(s, ParticleEffect.RotationAxis.Z.quaternion(deg));
+    }
+
+    private static Transformation pixelTransformation(double s, Quaternionf q) {
         float k = (float) s;
-        float a = (float) Math.toRadians(deg);
-        float cos = (float) Math.cos(a), sin = (float) Math.sin(a);
         // M = R·S(k)·T(-0.1, -0.5)·S(8, 4): translation = R·(k·(-0.1, -0.5)), scale = (8k, 4k, k)
-        float tx = -0.1f * k, ty = -0.5f * k;
-        return new Transformation(new Vector3f(tx * cos - ty * sin, tx * sin + ty * cos, 0),
-                new Quaternionf().rotateZ(a), new Vector3f(8 * k, 4 * k, k), new Quaternionf());
+        return new Transformation(q.transform(new Vector3f(-0.1f * k, -0.5f * k, 0)),
+                q, new Vector3f(8 * k, 4 * k, k), new Quaternionf());
     }
 
     static Transformation transformation(float[] center, double s, double deg) {
+        return transformation(center, s, ParticleEffect.RotationAxis.Z.quaternion(deg));
+    }
+
+    private static Transformation transformation(float[] center, double s, Quaternionf q) {
         float scale = (float) s;
-        float a = (float) Math.toRadians(deg);
-        float cos = (float) Math.cos(a), sin = (float) Math.sin(a);
-        float cx = center[0] * scale, cy = center[1] * scale, cz = center[2] * scale;
-        Vector3f translation = new Vector3f(-(cx * cos - cy * sin), -(cx * sin + cy * cos), -cz);
-        return new Transformation(translation, new Quaternionf().rotateZ(a), new Vector3f(scale, scale, scale), new Quaternionf());
+        Vector3f translation = q.transform(new Vector3f(center[0], center[1], center[2]).mul(-scale));
+        return new Transformation(translation, q, new Vector3f(scale, scale, scale), new Quaternionf());
     }
 
     /** Обработать текущий возраст: отправить кадры позиции и вида, если подошло их время. */
@@ -223,7 +225,8 @@ final class LiveParticle {
             entity.setInterpolationDelay(0);
             entity.setInterpolationDuration(steps);
             if (transformChanged) {
-                entity.setTransformation(transformation(pixel, new float[]{centerX, centerY, centerZ}, s, r));
+                entity.setTransformation(transformation(pixel, new float[]{centerX, centerY, centerZ}, s,
+                        animation.axis().quaternion(r)));
                 sentScale = s;
                 sentRotation = r;
             }

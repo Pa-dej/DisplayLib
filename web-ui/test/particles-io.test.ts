@@ -28,6 +28,15 @@ describe('эффекты частиц: .jmc туда и обратно', () => {
     expect(b.errors).toEqual([]);
     expect(b.effect).toEqual(e);
   });
+  it('сохраняет ось вращения вместе с диапазонами угла и скорости', () => {
+    const src = 'dyn render = { type: "PIXEL" }; dyn animation = { axis: [1, -2, 0], rotation: [10, 30], spin: 5 };';
+    const a = tableToEffect(parseJmc(src) as JmcTable, 'axis');
+    expect(a.errors).toEqual([]);
+    expect(a.effect.animation).toMatchObject({ axis: [1, -2, 0], rotation: [10, 30], spin: [5, 5] });
+    const b = tableToEffect(parseJmc(effectToJmc(a.effect)) as JmcTable, 'axis');
+    expect(b.effect.animation).toEqual(a.effect.animation);
+    expect(newEffect('legacy').animation.axis).toEqual([0, 0, 1]);
+  });
   it('ошибки как в плагине', () => {
     const r = tableToEffect(parseJmc('dyn render = { type: "SPARK" }; dyn emitter = { duration: 20 };') as JmcTable, 'x');
     expect(r.errors.join('\n')).toMatch(/render.type/);

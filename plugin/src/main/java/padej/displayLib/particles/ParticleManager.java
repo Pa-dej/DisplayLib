@@ -553,7 +553,8 @@ public final class ParticleManager implements Listener {
                     common.accept(d);
                     d.text(Component.text(" "));
                     d.setBackgroundColor(Color.fromARGB(color0));
-                    d.setTransformation(LiveParticle.pixelTransformation(ParticleSim.scaleAt(anim, scale, 0, 1), rotation));
+                    d.setTransformation(LiveParticle.transformation(true, center, ParticleSim.scaleAt(anim, scale, 0, 1),
+                            anim.axis().quaternion(rotation)));
                 });
             }
             case ITEM -> {
@@ -608,7 +609,9 @@ public final class ParticleManager implements Listener {
 
     /** Вид в момент появления (с fadeIn - нулевой размер). */
     private static org.bukkit.util.Transformation initial(ParticleEffect effect, double scale, double rotation, float[] center) {
-        return LiveParticle.transformation(center, ParticleSim.scaleAt(effect.animation(), scale, 0, 1), rotation);
+        ParticleEffect.Animation animation = effect.animation();
+        return LiveParticle.transformation(false, center, ParticleSim.scaleAt(animation, scale, 0, 1),
+                animation.axis().quaternion(rotation));
     }
 
     private BlockData blockData(ParticleEffect effect, String spec) {

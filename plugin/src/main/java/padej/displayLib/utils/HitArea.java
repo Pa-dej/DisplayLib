@@ -2,12 +2,14 @@ package padej.displayLib.utils;
 
 import org.bukkit.Location;
 import org.bukkit.World;
+import org.joml.Matrix3f;
+import org.joml.Quaternionf;
 
 /**
  * Зона наведения виджета: прямоугольник в плоскости самой Display-сущности.
  *
  * <p>Строится из того же, из чего клиент рисует виджет: позиции сущности, её поворота
- * (yaw/pitch) и смещения {@code translation} из трансформации. Проверка наведения -
+ * (yaw/pitch), смещения {@code translation} и локального поворота из трансформации. Проверка наведения -
  * пересечение луча взгляда с плоскостью виджета и сравнение точки попадания с
  * полуразмерами прямоугольника в локальных осях виджета. Поэтому зона совпадает с тем,
  * что видит игрок, под любым углом и при любом наклоне экрана.</p>
@@ -57,6 +59,13 @@ public final class HitArea {
      */
     public void set(Location entityLocation, float tx, float ty, float tz,
                     double halfWidth, double halfHeight, boolean frontOnly, float rollDeg) {
+        set(entityLocation, tx, ty, tz, halfWidth, halfHeight, frontOnly,
+                rollDeg == 0 ? null : new Quaternionf().rotationZ((float) Math.toRadians(rollDeg)));
+    }
+
+    /** Поворот зоны в локальных осях сущности. Центр задан отдельно через translation. */
+    public void set(Location entityLocation, float tx, float ty, float tz,
+                    double halfWidth, double halfHeight, boolean frontOnly, Quaternionf rotation) {
         this.world = entityLocation.getWorld();
         this.halfWidth = halfWidth;
         this.halfHeight = halfHeight;
@@ -83,10 +92,17 @@ public final class HitArea {
         cy = entityLocation.getY() + xy * tx + yy * ty + zy * tz;
         cz = entityLocation.getZ() + xz * tx + yz * ty + zz * tz;
 
-        if (rollDeg != 0.0f) {
-            double r = Math.toRadians(rollDeg), c = Math.cos(r), s = Math.sin(r);
-            double nxx = c * xx + s * yx, nxy = c * xy + s * yy, nxz = c * xz + s * yz;
-            double nyx = -s * xx + c * yx, nyy = -s * xy + c * yy, nyz = -s * xz + c * yz;
+        if (rotation != null) {
+            Matrix3f r = new Matrix3f().set(rotation);
+            double nxx = r.m00 * xx + r.m01 * yx + r.m02 * zx;
+            double nxy = r.m00 * xy + r.m01 * yy + r.m02 * zy;
+            double nxz = r.m00 * xz + r.m01 * yz + r.m02 * zz;
+            double nyx = r.m10 * xx + r.m11 * yx + r.m12 * zx;
+            double nyy = r.m10 * xy + r.m11 * yy + r.m12 * zy;
+            double nyz = r.m10 * xz + r.m11 * yz + r.m12 * zz;
+            zx = r.m20 * xx + r.m21 * yx + r.m22 * zx;
+            zy = r.m20 * xy + r.m21 * yy + r.m22 * zy;
+            zz = r.m20 * xz + r.m21 * yz + r.m22 * zz;
             xx = nxx; xy = nxy; xz = nxz;
             yx = nyx; yy = nyy; yz = nyz;
         }

@@ -3,6 +3,7 @@ package padej.displayLib.ui.widgets;
 import padej.displayLib.DisplayLib;
 import padej.displayLib.ui.ScreenAudience;
 import padej.displayLib.ui.ScreenDisplays;
+import padej.displayLib.ui.WidgetRotation;
 import padej.displayLib.utils.Animation;
 import padej.displayLib.utils.HitArea;
 import padej.displayLib.utils.ViewRay;
@@ -59,7 +60,7 @@ public class ItemDisplayButtonWidget implements Widget {
     private org.bukkit.inventory.meta.ItemMeta itemMeta;
     private Vector3f translation;
     /** Поворот в плоскости экрана, градусы (+ = против часовой для зрителя). */
-    private float rotationDeg = 0.0f;
+    private WidgetRotation rotation = WidgetRotation.ZERO;
     private Transformation hoveredTransformation;
     private int hoveredTransformationDuration;
     private padej.displayLib.config.HoverAnimation hoverAnimation;
@@ -144,7 +145,7 @@ public class ItemDisplayButtonWidget implements Widget {
         widget.soundPitch = config.getSoundPitch();
         widget.itemMeta = config.getItemMeta();
         widget.translation = config.getTranslation();
-        widget.rotationDeg = config.getRotation();
+        widget.rotation = config.getRotationXYZ();
         widget.hoveredTransformation = config.getHoveredTransformation();
         widget.hoveredTransformationDuration = config.getHoveredTransformationDuration();
         widget.hoverAnimation = config.getHoverAnimation();
@@ -194,9 +195,8 @@ public class ItemDisplayButtonWidget implements Widget {
                 baseRotation(), new Vector3f(scaleX, scaleY, scaleZ), new Quaternionf());
     }
 
-    /** Статический поворот: сущность развёрнута к зрителю на yaw+180, её локальная Z смотрит от зрителя - знак угла обратный. */
     Quaternionf baseRotation() {
-        return new Quaternionf().rotateZ((float) -Math.toRadians(rotationDeg));
+        return rotation.quaternion(true);
     }
 
     /** Целевой предмет. */
@@ -283,9 +283,7 @@ public class ItemDisplayButtonWidget implements Widget {
         float tx = translation != null ? translation.x : 0.0f;
         float ty = translation != null ? translation.y : 0.0f;
         float tz = translation != null ? translation.z : 0.0f;
-        // зона поворачивается вместе с предметом; оси HitArea - локальные оси сущности (yaw+180),
-        // в них поворот обратный - как в baseRotation()
-        hitArea.set(positionScratch, tx, ty, tz, horizontalTolerance, verticalTolerance, FRONT_ONLY, -rotationDeg);
+        hitArea.set(positionScratch, tx, ty, tz, horizontalTolerance, verticalTolerance, FRONT_ONLY, baseRotation());
         positionScratch.setWorld(null);
         positionCached = true;
     }
@@ -468,7 +466,8 @@ public class ItemDisplayButtonWidget implements Widget {
     }
 
     /** Поворот в плоскости экрана, градусы (+ = против часовой для зрителя). */
-    public float getRotation() { return rotationDeg; }
+    public float getRotation() { return rotation.z(); }
+    public WidgetRotation getRotationXYZ() { return rotation; }
 
     public float[] getScale() { return new float[] {scaleX, scaleY, scaleZ}; }
     public float[] getTranslation() { Vector3f t = translation != null ? translation : new Vector3f(); return new float[] {t.x, t.y, t.z}; }
@@ -496,11 +495,13 @@ public class ItemDisplayButtonWidget implements Widget {
 
     /** Повернуть виджет; плавно за {@code ticks} тиков (0/1 - сразу). Если виджет наведён, применится при уходе курсора. */
     public void setRotation(float degrees, int ticks) {
-        this.rotationDeg = degrees;
-        this.positionCached = false; // зона наведения поворачивается вместе с виджетом
-        if (ScreenDisplays.alive(display) && !isHovered && !morphing) {
-            Animation.applyTransformationWithInterpolation(display, targetTransformation(), Math.max(1, ticks));
-        }
+        setRotation(rotation.x(), rotation.y(), degrees, ticks);
+    }
+
+    public void setRotation(float x, float y, float z, int ticks) {
+        this.rotation = new WidgetRotation(x, y, z);
+        this.positionCached = false;
+        applyBase(ticks);
     }
 
     public boolean isValid() {

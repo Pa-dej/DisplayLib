@@ -3,6 +3,7 @@ package padej.displayLib.ui.widgets;
 import padej.displayLib.DisplayLib;
 import padej.displayLib.ui.ScreenAudience;
 import padej.displayLib.ui.ScreenDisplays;
+import padej.displayLib.ui.WidgetRotation;
 import padej.displayLib.utils.Animation;
 import padej.displayLib.utils.HitArea;
 import padej.displayLib.utils.ViewRay;
@@ -69,7 +70,7 @@ public class TextDisplayButtonWidget implements Widget {
     private float soundPitch = 2.0f;
     private Vector3f translation;
     /** Поворот в плоскости экрана, градусы (+ = против часовой для зрителя), вокруг центра текста. */
-    private float rotationDeg = 0.0f;
+    private WidgetRotation rotation = WidgetRotation.ZERO;
     /** Ширина переноса, px шрифта. */
     private int lineWidth = 200;
     /** Тень текста (shadow в файле экрана) */
@@ -175,7 +176,7 @@ public class TextDisplayButtonWidget implements Widget {
         widget.soundVolume = config.getSoundVolume();
         widget.soundPitch = config.getSoundPitch();
         widget.translation = config.getTranslation();
-        widget.rotationDeg = config.getRotation();
+        widget.rotation = config.getRotationXYZ();
         widget.lineWidth = config.getLineWidth();
         widget.shadowed = config.isTextShadowEnabled();
         widget.hoveredTransformation = config.getHoveredTransformation();
@@ -230,25 +231,28 @@ public class TextDisplayButtonWidget implements Widget {
 
     /** Целевая трансформация виджета в обычном (не наведённом) состоянии. */
     public Transformation targetTransformation() {
-        return new Transformation(effectiveTranslation(), baseRotation(), new Vector3f(scaleX, scaleY, scaleZ), new Quaternionf());
+        Quaternionf q = baseRotation();
+        return new Transformation(effectiveTranslation(q), q, new Vector3f(scaleX, scaleY, scaleZ), new Quaternionf());
     }
 
-    /** Статический поворот (left rotation): вокруг локальной Z - для TextDisplay она смотрит на зрителя. */
     Quaternionf baseRotation() {
-        return new Quaternionf().rotateZ((float) Math.toRadians(rotationDeg));
+        return rotation.quaternion(false);
     }
 
     /**
      * translation с поправкой на поворот вокруг центра текста: якорь TextDisplay - низ по центру,
      * поэтому при повороте R вокруг центра c = (0, h/2) якорь сдвигается на c - R·c.
-     * Зона наведения не меняется: её центр и есть центр поворота.
+     * Зона наведения поворачивается вокруг той же точки.
      */
     Vector3f effectiveTranslation() {
+        return effectiveTranslation(baseRotation());
+    }
+
+    private Vector3f effectiveTranslation(Quaternionf q) {
         Vector3f t = translation != null ? new Vector3f(translation) : new Vector3f();
-        if (rotationDeg == 0.0f) return t;
+        if (rotation.equals(WidgetRotation.ZERO)) return t;
         float hc = hitCenterOffsetY();
-        double a = Math.toRadians(rotationDeg);
-        return t.add((float) (hc * Math.sin(a)), (float) (hc - hc * Math.cos(a)), 0.0f);
+        return t.add(0, hc, 0).sub(q.transform(new Vector3f(0, hc, 0)));
     }
 
     /** Целевой цвет фона (ARGB) в обычном состоянии. */
@@ -330,15 +334,13 @@ public class TextDisplayButtonWidget implements Widget {
         display.getLocation(positionScratch);
         // Клиент рисует текст от x = 1 - k/2 до 1 + k/2 (translate(1 - k/2)): центр текста на 1 px правее якоря
         // При повороте этот 1 px уходит по дуге вокруг центра поворота (translation + (0, hc)).
-        double a = Math.toRadians(rotationDeg);
-        float px = TEXT_PIXEL * scaleX;
-        float tx = (translation != null ? translation.x : 0.0f) + (float) (px * Math.cos(a));
+        Quaternionf q = baseRotation();
+        Vector3f offset = q.transform(new Vector3f(TEXT_PIXEL * scaleX, 0, 0));
+        if (translation != null) offset.add(translation);
         // Якорь TextDisplay - низ текста по центру; зону поднимаем на половину высоты текста,
         // чтобы tolerance задавал прямоугольник вокруг центра нарисованного текста.
-        float ty = (translation != null ? translation.y : 0.0f) + hitCenterOffsetY() + (float) (px * Math.sin(a));
-        float tz = translation != null ? translation.z : 0.0f;
-        // зона поворачивается вместе с текстом
-        hitArea.set(positionScratch, tx, ty, tz, horizontalTolerance, verticalTolerance, FRONT_ONLY, rotationDeg);
+        hitArea.set(positionScratch, offset.x, offset.y + hitCenterOffsetY(), offset.z,
+                horizontalTolerance, verticalTolerance, FRONT_ONLY, q);
         positionScratch.setWorld(null);
         positionCached = true;
     }
@@ -637,7 +639,8 @@ public class TextDisplayButtonWidget implements Widget {
     }
 
     /** Поворот в плоскости экрана, градусы (+ = против часовой для зрителя). */
-    public float getRotation() { return rotationDeg; }
+    public float getRotation() { return rotation.z(); }
+    public WidgetRotation getRotationXYZ() { return rotation; }
 
     public float[] getScale() { return new float[] {scaleX, scaleY, scaleZ}; }
     public float[] getTranslation() { Vector3f t = translation != null ? translation : new Vector3f(); return new float[] {t.x, t.y, t.z}; }
@@ -665,11 +668,13 @@ public class TextDisplayButtonWidget implements Widget {
 
     /** Повернуть виджет; плавно за {@code ticks} тиков (0/1 - сразу). Если виджет наведён, применится при уходе курсора. */
     public void setRotation(float degrees, int ticks) {
-        this.rotationDeg = degrees;
-        this.positionCached = false; // зона наведения поворачивается вместе с виджетом
-        if (ScreenDisplays.alive(display) && !isHovered && !morphing) {
-            Animation.applyTransformationWithInterpolation(display, targetTransformation(), Math.max(1, ticks));
-        }
+        setRotation(rotation.x(), rotation.y(), degrees, ticks);
+    }
+
+    public void setRotation(float x, float y, float z, int ticks) {
+        this.rotation = new WidgetRotation(x, y, z);
+        this.positionCached = false;
+        applyBase(ticks);
     }
 
     public boolean isValid() {

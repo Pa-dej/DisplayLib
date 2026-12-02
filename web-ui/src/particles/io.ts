@@ -145,6 +145,10 @@ export function tableToEffect(top: JmcTable, fallbackId: string): ParseResult {
     animation.fadeIn = Math.max(0, Math.round(num(at, 'fadeIn') ?? 0));
     animation.rotation = range(get(at, 'rotation'), [0, 0], 'animation.rotation');
     animation.spin = range(get(at, 'spin'), [0, 0], 'animation.spin');
+    const axis = get(at, 'axis');
+    if (Array.isArray(axis)) {
+      animation.axis = [0, 1, 2].map((i) => typeof axis[i] === 'number' ? axis[i] : 0) as Vec3;
+    }
     const g = get(at, 'color', 'colors');
     if (g != null) animation.color = gradientFrom(g, errors);
     const o = get(at, 'opacity');
@@ -388,6 +392,7 @@ export function effectToJmc(e: ParticleEffect): string {
   if (a.fadeIn) af.push(['fadeIn', jnum(a.fadeIn)]);
   if (!sameR(a.rotation, a0.rotation)) af.push(['rotation', rangeJ(a.rotation)]);
   if (!sameR(a.spin, a0.spin)) af.push(['spin', rangeJ(a.spin)]);
+  if (!a.axis.every((v, i) => v === a0.axis[i])) af.push(['axis', vecJ(a.axis)]);
   if (a.color?.length) af.push(['color', stopsJ(a.color, jstr)]);
   if (a.opacity?.length) af.push(['opacity', stopsJ(a.opacity, jnum)]);
   if (af.length) { L.push('dyn animation = ' + tableJ(af) + ';'); L.push(''); }

@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { morphText, planMorph } from '../src/render/morph';
+import { matchedAt, morphText, planMorph } from '../src/render/morph';
 import { defaultScreen, defaultWidget } from '../src/model/screen';
+import { rotationQuaternion } from '../src/render/rotation';
 
 describe('morphText (как MorphTransition плагина)', () => {
   it('общий префикс/суффикс остаются, середина меняется', () => {
@@ -31,4 +32,14 @@ describe('planMorph', () => {
     expect(p.fadeIn.map((w) => w.id)).toEqual(['y', 'z']);
     expect(p.ms).toBe(400); expect(p.steps).toBe(4);
   });
+});
+
+it('интерполирует ориентацию при переходе между экранами по кратчайшему пути', () => {
+  const from = defaultWidget('TEXT_BUTTON');
+  const to = defaultWidget('TEXT_BUTTON');
+  from.rotation = [25, 30, 170];
+  to.rotation = [25, 30, -170];
+  const mid = matchedAt(from, to, 0.5, 4);
+  expect(rotationQuaternion(mid.rotation).angleTo(rotationQuaternion([25, 30, 180]))).toBeLessThan(0.000001);
+  expect(matchedAt(from, to, 1, 4).rotation).toEqual(to.rotation);
 });

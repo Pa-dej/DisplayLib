@@ -85,14 +85,17 @@ dyn widgets = [
 
 ```java
 { id: "tag", text: "NEW", rotation: 15 },                                   // градусы в плоскости экрана, + = против часовой
+{ id: "tilted", text: "NEW", rotation: [20, 35, 10] },                      // углы X, Y, Z в градусах
 { id: "hp", atlas: "minecraft:gui", sprite: "hud/heart/container", spriteColor: "red", hoveredSpriteColor: "#ff9999" },
 { id: "quest", text: [ { text: "HP " }, { atlas: "minecraft:gui", sprite: "hud/heart/full", color: "red" } ] },
 { id: "buy", text: "Купить", clickSound: { sound: "block.note_block.pling", volume: 0.6, pitch: 1.4 }, hoverSound: "ui.button.click", onClick: true },
 { id: "silent", text: "Тихо", clickSound: false },
 ```
 
-- `rotation` вращает виджет вокруг его центра (текст, спрайт и предмет). Зона наведения не вращается - её центр
-  совпадает с центром поворота. Hover-поворот (`ROTATE`, `WOBBLE`) складывается с ним. Из скрипта - `widget.rotation(deg[, ticks])`.
+- `rotation` вращает виджет и его зону наведения вокруг центра. Массив `[x, y, z]` задаёт углы в градусах.
+  Вращения применяются в порядке X → Y → Z. X направлена вправо, Y вверх, Z к зрителю.
+  Число задаёт только угол Z, положительный угол вращает против часовой стрелки. Hover-поворот
+  (`ROTATE`, `WOBBLE`) применяется относительно базовой ориентации.
 - Тинт спрайта - это цвет текста компонента: клиент умножает текстуру на цвет. Белые и серые иконки (HUD, эффекты,
   узоры) красятся чисто, цветные предметы лишь затемняются. `hoveredSpriteColor` считается hover-реакцией.
 - Звуки: ключ клиента (`ui.button.click`), константа (`UI_BUTTON_CLICK`), таблица `{ sound, volume, pitch }` или `false`.

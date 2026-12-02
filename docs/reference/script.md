@@ -64,7 +64,10 @@ void onClose(String reason) { log.info("shop closed (" + reason + "), sold=" + s
 | `log` | `info(msg)`, `warn(msg)`, `error(msg)` |
 
 Числовые параметры принимают и `int`, и `double`. Методы с `ticks` меняют трансформацию плавно - интерполирует клиент,
-сервер не тикает: `timer.every(20, () -> w.rotation(w.rotation() + 90, 20))` крутит виджет почти бесплатно. Звук - ключ как в игре (`ui.button.click`)
+сервер не тикает: `timer.every(20, () -> w.rotation(w.rotation() + 90, 20))` крутит виджет почти бесплатно.
+`rotation()` и `rotation(deg[, ticks])` читают и меняют только угол Z. Метод `rotationXYZ()` возвращает
+список углов `[x, y, z]`. Вызов `rotation(x, y, z[, ticks])` задаёт все три угла в градусах.
+Звук - ключ как в игре (`ui.button.click`)
 или константа `Sound` (`UI_BUTTON_CLICK`).
 
 `storage` сохраняется в `plugins/DisplayLib/data/storage/` (`players/<uuid>.jmc`, `public/<screen>.jmc`) и

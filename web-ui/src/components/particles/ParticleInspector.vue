@@ -316,7 +316,8 @@ const blockNames = ITEM_NAMES;
           </template>
         </template>
         <div class="field"><label title="Тиков на рост от 0 до размера в начале жизни">fadeIn<LoadMark k="fadeIn" /></label><NumInput v-model="an.fadeIn" :int="true" :step="1" :min="0" /></div>
-        <div class="field"><label title="Начальный поворот в плоскости частицы, градусов">rotation</label><RangeInput v-model="an.rotation" :step="5" unit="°" /></div>
+        <div class="field"><label title="Ось для rotation и spin в локальных координатах частицы">axis</label><VecInput v-model="an.axis" :labels="['X', 'Y', 'Z']" :step="0.1" /></div>
+        <div class="field"><label title="Начальный поворот вокруг axis, градусов">rotation</label><RangeInput v-model="an.rotation" :step="5" unit="°" /></div>
         <div class="field"><label title="Вращение, градусов за тик">spin<LoadMark k="spin" /></label><RangeInput v-model="an.spin" :step="1" unit="°/т" /></div>
         <template v-if="textual">
           <div class="field stack"><label title="Множитель непрозрачности по доле жизни">opacity<LoadMark k="opacity" /></label>

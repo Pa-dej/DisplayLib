@@ -1,5 +1,6 @@
 package padej.displayLib.script.api;
 
+import padej.displayLib.ui.WidgetRotation;
 import padej.displayLib.ui.widgets.ItemDisplayButtonWidget;
 import padej.displayLib.ui.widgets.TextDisplayButtonWidget;
 import padej.displayLib.ui.widgets.Widget;
@@ -212,6 +213,20 @@ public final class WidgetAPI {
     public void rotation(double degrees, int ticks) {
         if (widget instanceof TextDisplayButtonWidget t) t.setRotation((float) degrees, ticks);
         else if (widget instanceof ItemDisplayButtonWidget i) i.setRotation((float) degrees, ticks);
+    }
+
+    /** Углы [X, Y, Z] в градусах. */
+    public java.util.List<Double> rotationXYZ() {
+        WidgetRotation angles = widget instanceof TextDisplayButtonWidget t ? t.getRotationXYZ()
+                : widget instanceof ItemDisplayButtonWidget i ? i.getRotationXYZ() : WidgetRotation.ZERO;
+        return java.util.List.of((double) angles.x(), (double) angles.y(), (double) angles.z());
+    }
+
+    public void rotation(double x, double y, double z) { rotation(x, y, z, 1); }
+
+    public void rotation(double x, double y, double z, int ticks) {
+        if (widget instanceof TextDisplayButtonWidget t) t.setRotation((float) x, (float) y, (float) z, ticks);
+        else if (widget instanceof ItemDisplayButtonWidget i) i.setRotation((float) x, (float) y, (float) z, ticks);
     }
 
     public boolean visible() {
