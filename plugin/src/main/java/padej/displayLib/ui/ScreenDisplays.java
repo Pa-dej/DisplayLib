@@ -11,7 +11,6 @@ import net.minecraft.network.protocol.game.ClientboundRemoveEntitiesPacket;
 import net.minecraft.network.protocol.game.ClientboundSetEntityDataPacket;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.PositionMoveRotation;
 import net.minecraft.world.phys.Vec3;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
@@ -353,8 +352,7 @@ public final class ScreenDisplays implements Listener {
     }
 
     private static ClientboundEntityPositionSyncPacket syncPacket(net.minecraft.world.entity.Display h) {
-        return new ClientboundEntityPositionSyncPacket(h.getId(),
-                new PositionMoveRotation(new Vec3(h.getX(), h.getY(), h.getZ()), Vec3.ZERO, h.getYRot(), h.getXRot()), false);
+        return ClientboundEntityPositionSyncPacket.of(h);
     }
 
     private void queue(ServerPlayer p, Packet<? super ClientGamePacketListener> packet) {

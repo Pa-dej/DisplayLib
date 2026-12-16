@@ -1,7 +1,7 @@
 name: DisplayLib
 version: '${version}'
 main: padej.displayLib.DisplayLib
-api-version: '1.21'
+api-version: '26.3'
 load: STARTUP
 authors: [ Padej_ ]
 description: Interactive 3D screens on Display entities, scripted in Jumper

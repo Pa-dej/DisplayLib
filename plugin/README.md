@@ -1,6 +1,6 @@
 # DisplayLib - интерактивные 3D-экраны в Minecraft на Jumper
 
-DisplayLib - плагин для Paper (1.21.x), который рисует интерактивные интерфейсы прямо в игровом
+DisplayLib - плагин для Paper (26.3), который рисует интерактивные интерфейсы прямо в игровом
 мире на Display-сущностях. Экран описывается конфигом [Jumper](https://jumper-lang.github.io/)
 (`.jmc`), логика пишется на Jumper (`.jmp`), а что скриптам можно трогать в Java, задаёт
 политика доступа (`.jma`).
@@ -24,7 +24,7 @@ DisplayLib - плагин для Paper (1.21.x), который рисует и�
 
 ### 1. Установка
 
-1. Соберите плагин: `./gradlew build` (нужен JDK 21)
+1. Соберите плагин: `./gradlew build` (нужен JDK 25)
 2. Скопируйте JAR из `build/libs/` в папку `plugins/` сервера
 3. Перезапустите сервер
 
@@ -381,10 +381,10 @@ dyn screens = { packets: true, viewDistance: 64 };
 Локальный деплой на свой сервер: `./gradlew deployLocal -PserverPlugins=<путь к plugins/>` (или переменная `DISPLAYLIB_SERVER`; можно положить `serverPlugins=` в `gradle.properties`) - копирует jar и примеры; `copyExamples` - только примеры. В `build` это не входит.
 
 Jumper подключается через JitPack: `com.github.jumper-lang:jumper:<тег релиза>` (см. `build.gradle.kts`, сейчас `v0.11.2`).
-Gradle 9.7 (wrapper), JDK 21+. Частицы-пакеты используют внутренние классы сервера: компиляция идёт против
+Gradle 9.7 (wrapper), JDK 25+. Частицы-пакеты используют внутренние классы сервера: компиляция идёт против
 dev bundle Paper через [paperweight-userdev](https://docs.papermc.io/paper/dev/userdev/) (`paperweight.paperDevBundle`
 в `build.gradle.kts`; первая сборка скачивает и готовит сервер - несколько минут). Jar - на mojang-именах, как и сам
-Paper 1.21.11, без переобфускации.
+Paper 26.3, без переобфускации.
 
 ## Лицензия
 

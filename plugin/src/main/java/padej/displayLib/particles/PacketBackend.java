@@ -10,7 +10,7 @@ import net.minecraft.network.protocol.game.ClientboundRemoveEntitiesPacket;
 import net.minecraft.network.protocol.game.ClientboundSetEntityDataPacket;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.PositionMoveRotation;
+import net.minecraft.world.entity.PositionPath;
 import net.minecraft.world.phys.Vec3;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
@@ -51,7 +51,7 @@ import java.util.function.Consumer;
  * приходят все живые частицы запуска в текущем виде, ушедшим - удаление. Пока зрителей нет, новые частицы не
  * появляются (их некому показывать) - как частицы-сущности в незагруженных чанках.</p>
  *
- * <p>Единственный класс плагина, который зависит от внутренних классов сервера (mojang-имена Paper 1.21.11).
+ * <p>Пакеты зависят от внутренних классов сервера (Mojang-имена Paper 26.3).
  * Если на другой версии их нет, {@link ParticleManager} переходит на {@link EntityBackend}.</p>
  */
 final class PacketBackend implements ParticleBackend, Listener {
@@ -171,7 +171,7 @@ final class PacketBackend implements ParticleBackend, Listener {
 
     /** Позиция у клиента: сущность вне мира не двигаем (snapTo пересчитывает чанк, рамку и т.п. - лишняя работа). */
     private static ClientboundEntityPositionSyncPacket syncPacket(int id, double x, double y, double z, float yaw) {
-        return new ClientboundEntityPositionSyncPacket(id, new PositionMoveRotation(new Vec3(x, y, z), Vec3.ZERO, yaw, 0), false);
+        return new ClientboundEntityPositionSyncPacket(id, PositionPath.of(new Vec3(x, y, z)), yaw, 0, false);
     }
 
     /** Появление и полный вид - подряд в одной связке тика: клиент не покажет кадр без метаданных. */

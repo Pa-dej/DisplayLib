@@ -7,7 +7,7 @@ plugins {
 
 group = "padej"
 // Версия: <Minecraft>+<плагин>. Часть плагина берётся из -PpluginVersion (CI подставляет её из тега v*), иначе дефолт.
-val mcVersion = "1.21.11"
+val mcVersion = "26.3"
 val pluginVersion = (findProperty("pluginVersion") as String?)?.removePrefix("v")?.takeIf { it.isNotBlank() } ?: "3.1.0"
 version = "$mcVersion+$pluginVersion"
 
@@ -25,7 +25,7 @@ repositories {
 
 dependencies {
     // Paper API + внутренние классы сервера (compileOnly и для тестов - paperweight подключает сам)
-    paperweight.paperDevBundle("$mcVersion-R0.1-SNAPSHOT")
+    paperweight.paperDevBundle("$mcVersion.build.277-stable")
 
     // Jumper: язык скриптов (.jmp), конфигов (.jmc) и политик доступа (.jma).
     // Без зависимостей, вшивается в JAR плагина. Версия - тег релиза
@@ -95,7 +95,7 @@ tasks {
 
     withType<JavaCompile>().configureEach {
         options.encoding = "UTF-8"
-        options.release.set(21)
+        options.release.set(25)
     }
 
     javadoc {
@@ -150,11 +150,11 @@ tasks {
 }
 
 java {
-    val javaVersion = JavaVersion.toVersion(21)
+    val javaVersion = JavaVersion.toVersion(25)
     sourceCompatibility = javaVersion
     targetCompatibility = javaVersion
     if (JavaVersion.current() < javaVersion) {
-        toolchain.languageVersion = JavaLanguageVersion.of(21)
+        toolchain.languageVersion = JavaLanguageVersion.of(25)
     }
 }
 
