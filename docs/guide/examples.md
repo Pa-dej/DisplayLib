@@ -16,6 +16,16 @@
 
 ![demo_widgets](/examples/demo_widgets.png)
 
+## `demo_item_meta` и `demo_item_components` — метаданные
+
+`demo_item_meta` показывает обычный алмаз, алмаз с «Приманкой III» и удочку с двумя зачарованиями.
+Подсветка при наведении отключена, поэтому можно сравнить блеск предметов.
+
+Для `demo_item_components` соберите `gradlew resourcePack` из корня репозитория и включите
+`build/resourcepacks/DisplayLib.zip` в клиенте Minecraft 26.3. Слева останется обычный топор,
+в центре появится огненный (`custom_model_data`), справа ледяной (`item_model`).
+Эти модели также доступны в [конструкторе](./editor.md#метаданные-предметов).
+
 ## `demo_hover` - реакции на наведение
 
 Пресеты `SCALE`/`LIFT`/`BOUNCE`, `TRANSLATE`, `ROTATE`, `COMBINED` и кнопка, у которой меняется только фон.

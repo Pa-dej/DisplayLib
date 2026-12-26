@@ -12,6 +12,7 @@ import type { Background, RichText, Screen, Vec3, Widget } from '../model/screen
 import { calibration } from './metrics';
 import { buildTextTexture, layout } from './text';
 import { itemTexture } from './items';
+import { itemPreview } from '../jmc/itemMeta';
 import { computeSnap, type Guide, type Rect } from './snap';
 import { IDENTITY, isIdentity, targetOf, durationMs, easingOf, tweenAt, type HoverDelta, type HoverTween } from './hoverAnim';
 import { planMorph, matchedAt, backgroundAt, type MorphPlan } from './morph';
@@ -577,7 +578,8 @@ export class ScreenScene {
   }
 
   private buildItem(w: Widget): Node {
-    const tex = itemTexture(w.material);
+    const { texture, glint } = itemPreview(w.material, w.meta);
+    const tex = itemTexture(texture, glint);
     const size = calibration.itemSize;
     const geo = new THREE.PlaneGeometry(size, size);
     const mat = tex

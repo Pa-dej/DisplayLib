@@ -17,7 +17,13 @@ const list = computed(() => {
 const known = computed(() => hasItem(props.modelValue));
 function close() { setTimeout(() => (open.value = false), 150); }
 function pick(n: string) { snapshot(); emit('update:modelValue', n.toUpperCase()); touch(); open.value = false; }
-function onInput(ev: Event) { const v = (ev.target as HTMLInputElement).value; q.value = v; emit('update:modelValue', v.toUpperCase()); touch(); }
+function onInput(ev: Event) {
+  const v = (ev.target as HTMLInputElement).value;
+  q.value = v;
+  const bracket = v.indexOf('[');
+  emit('update:modelValue', bracket < 0 ? v.toUpperCase() : v.slice(0, bracket).toUpperCase() + v.slice(bracket));
+  touch();
+}
 function style(n: string) { const e = (itemsJson as any).items[n]; return e ? { backgroundImage: 'url(assets/items/icons.png)', backgroundPosition: `-${e.x}px -${e.y}px` } : {}; }
 </script>
 <template>

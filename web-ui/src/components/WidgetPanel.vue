@@ -9,6 +9,8 @@ import RotationSliders from './fields/RotationSliders.vue';
 import ColorInput from './fields/ColorInput.vue';
 import RichTextInput from './fields/RichTextInput.vue';
 import MaterialInput from './fields/MaterialInput.vue';
+import ItemMetaInput from './fields/ItemMetaInput.vue';
+import { parseItemMeta } from '../jmc/itemMeta';
 import SpriteInput from './fields/SpriteInput.vue';
 import TintInput from './fields/TintInput.vue';
 import SoundInput from './fields/SoundInput.vue';
@@ -28,6 +30,20 @@ import { calibration } from '../render/metrics';
  */
 const props = defineProps<{ widget: Widget; group?: Widget[] | null }>();
 const w = computed(() => props.widget);
+function setMaterial(value: string) {
+  const bracket = value.indexOf('[');
+  if (bracket >= 0 && value.trimEnd().endsWith(']')) {
+    try {
+      // Закрывающая скобка может относиться к вложенному массиву.
+      w.value.meta = parseItemMeta(value.slice(bracket));
+      value = value.slice(0, bracket);
+    } catch {
+      w.value.material = value;
+      return;
+    }
+  }
+  w.value.material = value.replace(/^minecraft:/i, '');
+}
 const types = computed(() => props.group ? [...new Set(props.group.map((x) => x.type))] : [w.value.type]);
 const only = (t: Widget['type']) => types.value.length === 1 && types.value[0] === t;
 const textLike = computed(() => !types.value.includes('ITEM_BUTTON'));
@@ -185,7 +201,8 @@ function fmt(n: number) { return (Math.round(n * 1000) / 1000).toString(); }
 
     <div class="section" v-if="only('ITEM_BUTTON')">
       <h3>Предмет</h3>
-      <div v-if="!group" class="field"><label>material</label><MaterialInput v-model="w.material" /></div>
+      <div v-if="!group" class="field"><label>material</label><MaterialInput :model-value="w.material" @update:model-value="setMaterial" /></div>
+      <ItemMetaInput v-if="!group" :key="w.uid" :widget="w" />
       <div class="field"><label></label><label class="row"><input type="checkbox" :checked="w.glowOnHover" @change="snapshot(); w.glowOnHover = ($event.target as HTMLInputElement).checked; touch()" /> Свечение при наведении</label></div>
       <div class="field"><label>glowColor</label><div class="row"><ColorInput v-if="w.glowColor" v-model="w.glowColor" /><button class="btn sm" @click="toggleGlowColor">{{ w.glowColor ? 'Убрать' : 'Задать' }}</button></div></div>
     </div>

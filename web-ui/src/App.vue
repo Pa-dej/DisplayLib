@@ -11,7 +11,7 @@ import ExportDialog from './components/ExportDialog.vue';
 import { installClipboard } from './clipboard';
 import { state, saveCurrent, saveAll, undo, redo, canUndo, canRedo, newScreen, currentDoc, restoreSession, notify, fail } from './store';
 import { font } from './render/font';
-import { loadSheet } from './render/items';
+import { loadDemoItems, loadSheet } from './render/items';
 import { loadSpriteIndex } from './render/sprites';
 import { editorMode } from './mode';
 import ParticleSidebar from './components/particles/ParticleSidebar.vue';
@@ -45,7 +45,7 @@ function toggleTheme() {
 
 
 onMounted(async () => {
-  await Promise.all([font.load(), loadSheet(), loadSpriteIndex()]);
+  await Promise.all([font.load(), loadSheet(), loadDemoItems(), loadSpriteIndex()]);
   ready.value = true;
   restoreSession();
   if (!state.docs.length) newScreen('new_screen');

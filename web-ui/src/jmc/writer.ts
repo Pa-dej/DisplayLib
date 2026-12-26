@@ -4,6 +4,7 @@ import {
   type HoverAnimation, type RichText, type Screen, type Widget, type Vec3, WIDGET_DEFAULTS, anchorPresetName, defaultHoverAnimation,
 } from '../model/screen';
 import { richToJmc as richText, atlasFor, spriteFor } from './rich';
+import type { JmcValue } from './parser';
 
 function jstr(s: string): string {
   return '"' + s.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n').replace(/\r/g, '\\r').replace(/\t/g, '\\t') + '"';
@@ -21,6 +22,19 @@ function same(a: readonly number[], b: readonly number[]): boolean { return a.le
 
 const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;
 function key(k: string): string { return IDENT.test(k) ? k : jstr(k); }
+
+export function writeMeta(value: JmcValue, indent = ''): string {
+  if (typeof value === 'string') return jstr(value);
+  if (Array.isArray(value)) return '[' + value.map(v => writeMeta(v, indent)).join(', ') + ']';
+  if (value === null || typeof value !== 'object') return String(value);
+  const entries = Object.entries(value);
+  if (!entries.length) return '{}';
+  const next = indent + '  ';
+  const fields = entries.map(([k, v]) => key(k) + ': ' + writeMeta(v, next));
+  const flat = '{ ' + fields.join(', ') + ' }';
+  if (flat.length <= 64 && !flat.includes('\n')) return flat;
+  return '{\n' + next + fields.join(',\n' + next) + '\n' + indent + '}';
+}
 
 export interface WriteOptions {
   /** Писать все поля виджета, даже совпадающие со значениями по умолчанию. */
@@ -88,6 +102,7 @@ export function widgetToJmc(w: Widget, opts: WriteOptions): string {
     if (w.hoveredSpriteColor) f.push(`hoveredSpriteColor: ${jstr(w.hoveredSpriteColor)}`);
   } else {
     f.push(`material: ${jstr(w.material)}`);
+    if (w.meta != null) f.push(`meta: ${writeMeta(w.meta, '        ')}`);
   }
   for (const [k, sv] of [['clickSound', w.clickSound], ['hoverSound', w.hoverSound]] as const) {
     if (sv === 'none') f.push(`${k}: false`);

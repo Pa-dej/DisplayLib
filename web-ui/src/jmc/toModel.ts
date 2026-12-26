@@ -119,7 +119,18 @@ export function tableToWidget(d: JmcTable, index: number, warnings: string[]): W
   const fi = num(d, 'frameInterval', 'frame_interval'); if (fi != null) w.frameInterval = Math.max(1, Math.trunc(fi));
   const hfr = get(d, 'hoveredFrames', 'hovered_frames'); if (Array.isArray(hfr)) { w.hoveredFrames = hfr.map((x) => rich(x)).filter((x): x is RichText => x != null); }
   const hfi = num(d, 'hoveredFrameInterval', 'hovered_frame_interval'); if (hfi != null) w.hoveredFrameInterval = Math.trunc(hfi);
-  const mat = str(d, 'material'); if (mat != null) w.material = mat.trim().toUpperCase();
+  const mat = str(d, 'material');
+  if (mat != null) {
+    const bracket = mat.indexOf('[');
+    w.material = (bracket < 0 ? mat : mat.slice(0, bracket)).trim().replace(/^minecraft:/i, '').toUpperCase();
+    if (bracket >= 0) w.meta = mat.slice(bracket).trim();
+  }
+  const meta = get(d, 'meta');
+  if (meta != null) {
+    if (w.meta != null) warnings.push(`виджет #${index}: компоненты в material заменены полем meta`);
+    if (typeof meta === 'string' || (typeof meta === 'object' && !Array.isArray(meta))) w.meta = meta;
+    else warnings.push(`виджет #${index}: meta должна быть таблицей или строкой SNBT`);
+  }
   const sp = str(d, 'sprite'); if (sp != null) w.sprite = sp.trim();
   const at = str(d, 'atlas'); if (at != null) w.atlas = atlasOrNull(at, w.sprite) ?? null;
   const hs = str(d, 'hoveredSprite', 'hovered_sprite'); if (hs != null) w.hoveredSprite = hs.trim();

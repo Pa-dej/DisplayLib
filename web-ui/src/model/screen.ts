@@ -103,6 +103,7 @@ export interface Widget {
   hoveredBackgroundAlpha: number;
   // ITEM_BUTTON
   material: string;
+  meta: import('../jmc/parser').JmcTable | string | null;
   glowOnHover: boolean;
   /** Тень текста (TextDisplay.shadowed) - TEXT_BUTTON / SPRITE_BUTTON */
   shadow: boolean;
@@ -231,6 +232,7 @@ export function defaultWidget(type: WidgetType = 'TEXT_BUTTON'): Widget {
     hoveredBackgroundColor: [80, 80, 80],
     hoveredBackgroundAlpha: type === 'TEXT_BUTTON' ? 220 : 0,
     material: 'DIAMOND',
+    meta: null,
     glowOnHover: true,
     shadow: false,
     glowColor: null,

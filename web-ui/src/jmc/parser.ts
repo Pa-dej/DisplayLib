@@ -91,6 +91,12 @@ class Parser {
   private expectOp(v: string): void { const t = this.next(); if (t.t !== 'op' || t.v !== v) throw new JmcError("Expected '" + v + "'", t.line, t.col); }
   private err(msg: string, t: Tok = this.peek()): never { throw new JmcError(msg, t.line, t.col); }
 
+  value(): JmcValue {
+    const value = this.expr();
+    if (this.peek().t !== 'eof') this.err('Лишний текст после значения');
+    return value;
+  }
+
   program(): JmcValue {
     while (this.peek().t !== 'eof') {
       if (this.isId('return')) {
@@ -253,7 +259,7 @@ class Parser {
         if (this.isOp('}')) { this.next(); return {}; }
         const isTable = (this.peek().t === 'id' || this.peek().t === 'str' || this.peek().t === 'num') && this.isOp(':', 1);
         if (isTable) {
-          const tbl: JmcTable = {};
+          const tbl: JmcTable = Object.create(null);
           while (!this.isOp('}')) {
             const k = this.next(); this.expectOp(':');
             tbl[String(k.v)] = this.expr();
@@ -302,4 +308,8 @@ function builtin(name: string, args: JmcValue[], t: Tok): JmcValue {
 /** Разобрать текст .jmc: таблица переменных верхнего уровня или значение return. */
 export function parseJmc(source: string): JmcValue {
   return new Parser(lex(source)).program();
+}
+
+export function parseJmcValue(source: string): JmcValue {
+  return new Parser(lex(source)).value();
 }

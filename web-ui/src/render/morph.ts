@@ -71,7 +71,12 @@ export function matchedAt(from: Widget, to: Widget, f: number, steps: number): W
   w.hoverAnimation = null;
   if (f >= 1) return w;
   const step = Math.floor(f * steps) / steps; // доля пути на последнем пройденном шаге
-  if (w.type === 'ITEM_BUTTON') { w.material = step < 0.5 ? from.material : to.material; return w; }
+  if (w.type === 'ITEM_BUTTON') {
+    const item = step < 0.5 ? from : to;
+    w.material = item.material;
+    w.meta = item.meta;
+    return w;
+  }
   const a = frameText(from), b = frameText(to);
   if (plainText(a) === plainText(b) && !hasSprite(a) && !hasSprite(b)) { w.text = a; w.frames = []; return w; }
   if (hasSprite(a) || hasSprite(b) || from.type !== to.type) {
