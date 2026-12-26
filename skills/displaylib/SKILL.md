@@ -1,9 +1,16 @@
 ---
 name: displaylib
-description: Explain, create, and edit DisplayLib screens, particle effects, scripts, and content packs for Paper plugins using Jumper .jmc and .jmp files. Use for DisplayLib-specific syntax, pack layout, validation, and load estimates.
+description: Создание, объяснение и оптимизация экранов, меню, виджетов, частиц и партиклов DisplayLib для Minecraft Paper. Используй для паков Jumper (.jmc, .jmp), кликов, анимаций, Java API, диагностики и оценки нагрузки эффектов DisplayLib.
 ---
 
 # DisplayLib
+
+Для быстрого старта или работы без репозитория открой только нужный пример. Оба файла содержат готовый Jumper-конфиг, объяснение механики и способ проверки.
+
+- [Экраны и клики](references/screens.md) — приватное меню, публичные панели, статичные виджеты и обработчики.
+- [Частицы и нагрузка](references/particles.md) — всплеск, непрерывный след, расчёт пика, интерполяция и оптимизация.
+
+Если просят объяснить механику, разбери один пример на языке пользователя. При оптимизации сначала определи, что нужно сохранить в эффекте, сколько запусков пересекается и кто их видит. Сравни исходный и предложенный варианты при одинаковых условиях. Явно отметь допущения и визуальные компромиссы.
 
 Help the user make working DisplayLib content. Use the project's documentation as the source of truth: in a DisplayLib checkout read only the relevant files under `docs/`; elsewhere use the corresponding pages at `https://pa-dej.github.io/DisplayLib/`. Do not rely on an MCP server.
 
