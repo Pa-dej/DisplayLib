@@ -1,0 +1,4 @@
+# Copy to gradle.properties in the repository root. Omit a destination to disable its deployment.
+pluginsDir=C:/path/to/server/plugins
+resourcePackDir=resourcepack
+resourcePacksDir=C:/path/to/profile/resourcepacks

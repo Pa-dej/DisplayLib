@@ -1,0 +1,12 @@
+{
+  "model": {
+    "type": "minecraft:range_dispatch",
+    "property": "minecraft:custom_model_data",
+    "index": 0,
+    "entries": [
+      { "threshold": 1001, "model": { "type": "minecraft:model", "model": "displaylib:item/ember_axe" } },
+      { "threshold": 1002, "model": { "type": "minecraft:model", "model": "minecraft:item/netherite_axe" } }
+    ],
+    "fallback": { "type": "minecraft:model", "model": "minecraft:item/netherite_axe" }
+  }
+}

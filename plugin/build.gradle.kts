@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     java
     // NMS (частицы пакетами): сервер Paper с mojang-именами для компиляции
@@ -8,7 +10,7 @@ plugins {
 group = "padej"
 // Версия: <Minecraft>+<плагин>. Часть плагина берётся из -PpluginVersion (CI подставляет её из тега v*), иначе дефолт.
 val mcVersion = "26.3"
-val pluginVersion = (findProperty("pluginVersion") as String?)?.removePrefix("v")?.takeIf { it.isNotBlank() } ?: "3.1.0"
+val pluginVersion = (findProperty("pluginVersion") as String?)?.removePrefix("v")?.takeIf { it.isNotBlank() } ?: "3.2.0"
 version = "$mcVersion+$pluginVersion"
 
 repositories {
@@ -158,7 +160,23 @@ java {
     }
 }
 
-// Personal, untracked build tasks (e.g. copying the JAR to your own test server).
+// The included plugin build does not inherit the workspace's gradle.properties.
+val workspaceProperties = Properties().apply {
+    val config = rootDir.parentFile.resolve("gradle.properties")
+    if (config.isFile) config.reader(Charsets.UTF_8).use { load(it) }
+}
+val pluginsDir = providers.gradleProperty("pluginsDir").orNull ?: workspaceProperties.getProperty("pluginsDir")
+if (!pluginsDir.isNullOrBlank()) {
+    val build2plugins = tasks.register<Copy>("build2plugins") {
+        group = "development"
+        mustRunAfter("check", "assemble")
+        from(tasks.named<Jar>("jar"))
+        into(pluginsDir)
+    }
+    tasks.named("build") { dependsOn(build2plugins) }
+}
+
+// Personal, untracked build tasks.
 // The file is optional and is not committed; see .git/info/exclude or .gitignore.
 if (file("local.gradle.kts").exists()) {
     apply(from = "local.gradle.kts")

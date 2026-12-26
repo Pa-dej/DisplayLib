@@ -25,12 +25,22 @@ skills/    skill для агентов, работающих с DisplayLib
 ## Сборка
 
 ```bash
-cd plugin && ./gradlew build          # jar в plugin/build/libs/
+./gradlew build                       # JDK 25, jar в plugin/build/libs/
 cd web-ui && npm install && npm run dev
 cd docs   && npm install && npm run dev
 ```
 
-Релиз плагина — тег `v<версия>` (`git tag v3.1.0 && git push origin v3.1.0`): workflow `plugin` собирает `DisplayLib-26.3+3.1.0.jar` (версия из тега) и прикладывает к GitHub Release с автосгенерированными заметками; что вошло — в [CHANGELOG.md](CHANGELOG.md).
+Корневая команда `gradlew build` также собирает `build/resourcepacks/DisplayLib.zip` для Minecraft 26.3.
+Для локального копирования создайте в корне `gradle.properties` по образцу `gradle.properties.example`.
+Параметр `pluginsDir` задаёт папку для JAR, `resourcePacksDir` — папку профиля для ZIP,
+`resourcePackDir` — папку исходников пака (по умолчанию `resourcepack`). Чтобы отключить копирование
+одного из файлов, уберите соответствующий путь назначения.
+
+Включите DisplayLib.zip выше других паков с моделями топоров и откройте `/displaylib open demo_item_components`.
+Слева будет обычный незеритовый топор, в центре огненный (`custom_model_data.floats[0] = 1001`),
+справа ледяной (`item_model = nexo:northern_axe`). Пак содержит собственную тестовую модель для этого идентификатора.
+
+При отправке тега `v3.2.0` GitHub Actions собирает `DisplayLib-26.3+3.2.0.jar` и прикладывает его к релизу. Версия плагина берётся из тега. Список изменений доступен в [CHANGELOG.md](CHANGELOG.md).
 Сайт собирается workflow `pages` при изменениях в `docs/` или `web-ui/` (документация в корень, редактор в `/editor/`).
 
 ## Лицензия

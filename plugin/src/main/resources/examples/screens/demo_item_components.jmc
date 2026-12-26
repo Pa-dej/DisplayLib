@@ -1,0 +1,43 @@
+// DisplayLib.zip: обычный топор, огненный через custom_model_data и ледяной через item_model.
+String id = "demo_item_components";
+String screenType = "PRIVATE";
+int tickRate = 4;
+double interactionRadius = 3.5;
+
+dyn background = { color: [22, 26, 40], alpha: 220, scale: [12, 5, 1] };
+dyn itemScale = [0.46, 0.46, 0.46];
+dyn labelScale = [0.31, 0.31, 0.31];
+
+dyn widgets = [
+    { id: "title", text: "Компоненты предметов", shadow: true,
+      position: [0, 1.1, -0.01], scale: [0.46, 0.46, 0.46], tolerance: [0, 0] },
+
+    { id: "plain", material: "minecraft:netherite_axe",
+      position: [-0.85, 0.72, -0.01], scale: itemScale, glowOnHover: false, tolerance: [0, 0] },
+    { id: "plain_label", text: "Обычный",
+      position: [-0.85, 0.36, -0.01], scale: labelScale, tolerance: [0, 0] },
+
+    { id: "raw", material: "NETHERITE_AXE",
+      meta: "[unbreakable={},custom_model_data={floats:[1001.0f]},enchantment_glint_override=true,custom_data={'custom:custom':{b:1b,f:5.0f}}]",
+      position: [0, 0.72, -0.01], scale: itemScale, glowOnHover: false, tolerance: [0, 0] },
+    { id: "raw_label", text: "Пламя • 1001",
+      position: [0, 0.36, -0.01], scale: labelScale, tolerance: [0, 0] },
+
+    { id: "nexo", material: "minecraft:netherite_axe",
+      meta: {
+          "minecraft:item_model": "nexo:northern_axe",
+          weapon: { item_damage_per_attack: 2, disable_blocking_for_seconds: 5.0 },
+          enchantments: { efficiency: 5 },
+          lore: [{ text: "Северный топор", color: "aqua" }],
+          custom_data: { PublicBukkitValues: { "nexo:id": "northern_axe" } }
+      },
+      position: [0.85, 0.72, -0.01], scale: itemScale, glowOnHover: false, tolerance: [0, 0] },
+    { id: "nexo_label", text: "Лёд • Nexo",
+      position: [0.85, 0.36, -0.01], scale: labelScale, tolerance: [0, 0] },
+
+    { id: "close", text: "Закрыть", position: [0, 0.1, -0.01],
+      scale: [0.36, 0.36, 0.36], tolerance: [0.2, 0.06],
+      backgroundColor: [90, 38, 55], backgroundAlpha: 200,
+      hoveredBackgroundColor: [155, 55, 75], hoveredBackgroundAlpha: 240,
+      onClick: { close: true } }
+];

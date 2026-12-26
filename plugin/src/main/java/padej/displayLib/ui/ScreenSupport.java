@@ -224,7 +224,9 @@ public final class ScreenSupport {
         float[] t = def.getTolerance();
         float[] tr = def.getTranslation();
 
-        ItemDisplayButtonConfig cfg = new ItemDisplayButtonConfig(parseItemMaterial(def.getMaterial()), onClick)
+        var item = def.getItemStack();
+        Material material = item == null ? parseItemMaterial(def.getMaterial()) : item.getType();
+        ItemDisplayButtonConfig cfg = new ItemDisplayButtonConfig(material, onClick)
                 .setScale(s[0], s[1], s[2])
                 .setTolerance(t[0], t[1])
                 .setTranslation(new Vector3f(tr[0], tr[1], tr[2]))
@@ -233,6 +235,8 @@ public final class ScreenSupport {
                 .setDisplayTransform(ItemDisplay.ItemDisplayTransform.GUI)
                 .setInteractive(interactive)
                 .setPosition(new WidgetPosition(0, 0, 0)); // позиция уже вычислена в resolveLocation()
+
+        if (item != null) cfg.setItemStack(item);
 
         if (def.getGlowColor() != null) {
             int[] gc = def.getGlowColor();

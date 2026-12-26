@@ -58,7 +58,7 @@ dyn widgets = [
 
 Поля виджетов: `id`, `type`, `position`, `scale`, `tolerance`, `translation`, `rotation`, `text`, `hoveredText`,
 `alignment`, `backgroundColor`, `backgroundAlpha`, `hoveredBackgroundColor`, `hoveredBackgroundAlpha`,
-`material`, `glowOnHover`, `glowColor`, `sprite`, `atlas`, `hoveredSprite`, `spriteColor`, `hoveredSpriteColor`,
+`material`, `meta`, `glowOnHover`, `glowColor`, `sprite`, `atlas`, `hoveredSprite`, `spriteColor`, `hoveredSpriteColor`,
 `lineWidth` (ширина переноса текста, px шрифта; 200 по умолчанию), `shadow` (тень текста, `true`/`false`, у текста и спрайтов), `tooltip`, `tooltipColor`, `tooltipDelay`, `clickSound`, `hoverSound`, `onClick`, `hoverAnimation`. Тип можно не писать: есть `material` - `ITEM_BUTTON`, есть `sprite` - `SPRITE_BUTTON`,
 иначе `TEXT_BUTTON`. `SPRITE_BUTTON` - это TextDisplay с компонентом-объектом (`{"atlas": ..., "sprite": ...}`),
 поэтому у него есть фон, hover и `tolerance` как у текстовой кнопки; из скрипта - `widget.sprite("item/apple")`.
@@ -68,6 +68,42 @@ dyn widgets = [
 Голое имя без атласа плагин дополняет сам: `mace` → `item/mace` (items), `bricks` → `block/bricks` (blocks),
 `speed` → `mob_effect/speed` в gui. Сегменты без `color` всегда белые - цвет соседнего сегмента не протекает.
 Имена из прежних YAML-файлов в snake_case (`tick_rate`, `screen_type`) тоже принимаются.
+
+## Компоненты предмета
+
+Для `ITEM_BUTTON` доступны компоненты, которые принимает `/give` на сервере. Плагин разбирает их при загрузке экрана.
+В таблице `meta` можно опускать префикс `minecraft:`. Ключи с двоеточием заключайте в кавычки.
+
+```js
+{
+    id: "axe",
+    material: "minecraft:netherite_axe",
+    meta: {
+        unbreakable: {},
+        "minecraft:item_model": "nexo:northern_axe",
+        enchantments: { efficiency: 5 },
+        custom_data: { PublicBukkitValues: { "nexo:id": "northern_axe" } }
+    }
+}
+```
+
+Для отображения модели нужен соответствующий ресурс-пак. Поле `nexo:id` записывает данные предмета.
+DisplayLib не вызывает генератор предметов Nexo. Остальные компоненты задайте явно, если они нужны.
+
+Для точных типов SNBT, массивов и удаления компонентов через `!` используйте строку.
+Обе записи ниже равнозначны. Указывайте только аргумент предмета, без команды, игрока и количества.
+
+```js
+{ material: "DIAMOND_AXE", meta: "[unbreakable={},custom_data={'custom:custom':{flag:1b,scale:5.0f}}]" }
+{ material: "diamond_axe[unbreakable={},custom_data={'custom:custom':{flag:1b,scale:5.0f}}]" }
+```
+
+Ключи верхнего уровня должны быть зарегистрированы на сервере. Произвольные данные храните в `custom_data`.
+Если парсер отверг компоненты, в журнале появится предупреждение с именем файла и виджета, а на экране останется базовый предмет.
+В таблице `meta.enchantments` неверные записи пропускаются отдельно. Допустимые уровни от 1 до 255.
+Пример `{ material: "DIAMOND", meta: { enchantments: { lure: 3 } } }` показывает алмаз с «Приманкой III».
+
+Примеры экранов можно открыть командами `/displaylib open demo_item_meta` и `/displaylib open demo_item_components`.
 
 ## Головы игроков
 

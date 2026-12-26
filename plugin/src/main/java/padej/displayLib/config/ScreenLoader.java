@@ -1,5 +1,8 @@
 package padej.displayLib.config;
 
+import io.papermc.paper.registry.RegistryAccess;
+import io.papermc.paper.registry.RegistryKey;
+import org.bukkit.Bukkit;
 import padej.displayLib.ui.WidgetRotation;
 
 import me.padej.jumper.interp.Config;
@@ -356,7 +359,23 @@ public class ScreenLoader {
         if (formattedHoveredText != null) widget.setFormattedHoveredText(toJava(formattedHoveredText));
 
         String material = str(data, "material");
-        if (material != null) widget.setMaterial(material.trim().toUpperCase(java.util.Locale.ROOT));
+        if (material != null) {
+            material = material.trim();
+            int bracket = material.indexOf('[');
+            String base = (bracket < 0 ? material : material.substring(0, bracket)).trim().toUpperCase(java.util.Locale.ROOT);
+            widget.setMaterial(base.startsWith("MINECRAFT:") ? base.substring(10) : base);
+            if (type == WidgetDefinition.WidgetType.ITEM_BUTTON && (bracket >= 0 || has(data, "meta"))) {
+                try {
+                    String argument = ItemComponents.argument(material, get(data, "meta"),
+                            key -> RegistryAccess.registryAccess().getRegistry(RegistryKey.ENCHANTMENT).get(key) != null,
+                            message -> plugin.getLogger().warning(where + ": " + message));
+                    widget.setItemStack(Bukkit.getItemFactory().createItemStack(argument));
+                } catch (IllegalArgumentException ex) {
+                    plugin.getLogger().warning(where + " (" + widget.getId() + "): invalid item components, using "
+                            + widget.getMaterial() + " without meta: " + ex.getMessage());
+                }
+            }
+        }
 
         String sprite = str(data, "sprite");
         if (sprite != null) widget.setSprite(sprite.trim());
@@ -456,6 +475,7 @@ public class ScreenLoader {
 
         return widget;
     }
+
 
     static void parseWidgetRotation(JTable data, WidgetDefinition widget) {
         float[] angles = floats(data, 3, "rotation", "rotate", "angle");

@@ -1,0 +1,32 @@
+def pluginBuild = gradle.includedBuild('plugin')
+
+def packSource = layout.projectDirectory.dir(providers.gradleProperty('resourcePackDir').getOrElse('resourcepack'))
+def packZip = tasks.register('resourcePack', Zip) {
+    group = 'build'
+    archiveFileName = 'DisplayLib.zip'
+    destinationDirectory = layout.buildDirectory.dir('resourcepacks')
+    from(packSource) {
+        include 'pack.mcmeta', 'pack.png', 'assets/**'
+    }
+    inputs.file(packSource.file('pack.mcmeta'))
+}
+
+['clean', 'assemble', 'test', 'check', 'build'].each { taskName ->
+    tasks.register(taskName) {
+        group = taskName in ['test', 'check'] ? 'verification' : 'build'
+        dependsOn pluginBuild.task(":${taskName}")
+    }
+}
+
+def packDestination = providers.gradleProperty('resourcePacksDir').orNull
+if (packDestination?.trim()) {
+    def deployPack = tasks.register('copyResourcePack', Copy) {
+        group = 'development'
+        dependsOn pluginBuild.task(':build')
+        from packZip
+        into packDestination
+    }
+    tasks.named('build') { dependsOn deployPack }
+} else {
+    tasks.named('build') { dependsOn packZip }
+}

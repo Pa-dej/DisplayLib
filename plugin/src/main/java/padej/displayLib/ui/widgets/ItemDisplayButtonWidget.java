@@ -12,7 +12,6 @@ import net.kyori.adventure.text.format.TextColor;
 import net.kyori.adventure.title.Title;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
-import org.bukkit.Material;
 import org.bukkit.entity.Display;
 import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.Player;
@@ -41,7 +40,7 @@ public class ItemDisplayButtonWidget implements Widget {
     private boolean isShowingTooltip = false;
     private int tooltipDelay = 0;
     private int hoverTicks = 0;
-    private Material itemType;
+    private ItemStack itemStack;
     private Location location;
     private TextColor tooltipColor = TextColor.fromHexString("#868788");
     private float scaleX = .15f;
@@ -57,7 +56,6 @@ public class ItemDisplayButtonWidget implements Widget {
     private float soundVolume = 0.5f;
     private float soundPitch = 1.0f;
     private Runnable updateCallback;
-    private org.bukkit.inventory.meta.ItemMeta itemMeta;
     private Vector3f translation;
     /** Поворот в плоскости экрана, градусы (+ = против часовой для зрителя). */
     private WidgetRotation rotation = WidgetRotation.ZERO;
@@ -130,7 +128,7 @@ public class ItemDisplayButtonWidget implements Widget {
         widget.onClick = config.getOnClick();
         widget.interactive = config.isInteractive();
         widget.originalOnClick = config.getOnClick(); // Сохраняем оригинальный onClick
-        widget.itemType = config.getMaterial();
+        widget.itemStack = config.createItemStack();
         widget.position = config.getPosition();
         widget.displayTransform = config.getDisplayTransform();
         widget.scaleX = config.getScaleX();
@@ -143,7 +141,6 @@ public class ItemDisplayButtonWidget implements Widget {
         widget.hoverSound = config.getHoverSound();
         widget.soundVolume = config.getSoundVolume();
         widget.soundPitch = config.getSoundPitch();
-        widget.itemMeta = config.getItemMeta();
         widget.translation = config.getTranslation();
         widget.rotation = config.getRotationXYZ();
         widget.hoveredTransformation = config.getHoveredTransformation();
@@ -201,9 +198,7 @@ public class ItemDisplayButtonWidget implements Widget {
 
     /** Целевой предмет. */
     public ItemStack targetItem() {
-        ItemStack item = new ItemStack(itemType);
-        if (itemMeta != null) item.setItemMeta(itemMeta);
-        return item;
+        return itemStack.clone();
     }
 
     /** Целевая мировая позиция (с ориентацией экрана). */
@@ -216,10 +211,7 @@ public class ItemDisplayButtonWidget implements Widget {
     public void invalidateHitArea() { positionCached = false; }
 
     private void spawn() {
-        ItemStack item = new ItemStack(itemType);
-        if (itemMeta != null) {
-            item.setItemMeta(itemMeta);
-        }
+        ItemStack item = targetItem();
 
         hoverViewers.clear();
         if (audience == null) {

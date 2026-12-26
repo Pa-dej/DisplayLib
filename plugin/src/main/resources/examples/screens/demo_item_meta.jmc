@@ -1,0 +1,37 @@
+// Блеск зачарования должен быть виден без наведения только у двух правых предметов.
+String id = "demo_item_meta";
+String screenType = "PRIVATE";
+int tickRate = 4;
+double interactionRadius = 3.5;
+
+dyn background = { color: [22, 26, 40], alpha: 220, scale: [12, 5, 1] };
+dyn itemScale = [0.43, 0.43, 0.43];
+dyn labelScale = [0.31, 0.31, 0.31];
+
+dyn widgets = [
+    { id: "title", text: "Проверка зачарований", shadow: true,
+      position: [0, 1.1, -0.01], scale: [0.48, 0.48, 0.48], tolerance: [0, 0] },
+
+    { id: "plain", type: "ITEM_BUTTON", material: "DIAMOND",
+      position: [-0.85, 0.72, -0.01], scale: itemScale, glowOnHover: false, tolerance: [0, 0] },
+    { id: "plain_label", text: "Без meta",
+      position: [-0.85, 0.36, -0.01], scale: labelScale, tolerance: [0, 0] },
+
+    { id: "lure", type: "ITEM_BUTTON", material: "DIAMOND",
+      meta: { enchantments: { lure: 3 } },
+      position: [0, 0.72, -0.01], scale: itemScale, glowOnHover: false, tolerance: [0, 0] },
+    { id: "lure_label", text: "Приманка III",
+      position: [0, 0.36, -0.01], scale: labelScale, tolerance: [0, 0] },
+
+    { id: "rod", type: "ITEM_BUTTON", material: "FISHING_ROD",
+      meta: { enchantments: { lure: 3, luck_of_the_sea: 2 } },
+      position: [0.85, 0.72, -0.01], scale: itemScale, glowOnHover: false, tolerance: [0, 0] },
+    { id: "rod_label", text: "Приманка III\nМорская удача II",
+      position: [0.85, 0.32, -0.01], scale: labelScale, tolerance: [0, 0] },
+
+    { id: "close", text: "Закрыть", position: [0, 0.1, -0.01],
+      scale: [0.36, 0.36, 0.36], tolerance: [0.2, 0.06],
+      backgroundColor: [90, 38, 55], backgroundAlpha: 200,
+      hoveredBackgroundColor: [155, 55, 75], hoveredBackgroundAlpha: 240,
+      onClick: { close: true } }
+];

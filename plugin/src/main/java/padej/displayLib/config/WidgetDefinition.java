@@ -1,5 +1,6 @@
 package padej.displayLib.config;
 
+import org.bukkit.inventory.ItemStack;
 import padej.displayLib.ui.WidgetRotation;
 
 import java.util.Map;
@@ -193,6 +194,7 @@ public class WidgetDefinition {
     
     /** Материал предмета для отображения (для ITEM_BUTTON) */
     private String material;
+    private ItemStack itemStack;
     
     /** Включить свечение при наведении (для ITEM_BUTTON) */
     private boolean glowOnHover = true;
@@ -324,7 +326,9 @@ public class WidgetDefinition {
     public void setSpriteColor(String c) { this.spriteColor = c; }
     public String getHoveredSpriteColor() { return hoveredSpriteColor; }
     public void setHoveredSpriteColor(String c) { this.hoveredSpriteColor = c; }
-    public void setMaterial(String material) { this.material = material; }
+    public void setMaterial(String material) { this.material = material; this.itemStack = null; }
+    public ItemStack getItemStack() { return itemStack == null ? null : itemStack.clone(); }
+    void setItemStack(ItemStack itemStack) { this.itemStack = itemStack; }
     
     public boolean isGlowOnHover() { return glowOnHover; }
 

@@ -100,6 +100,7 @@ $RECYCLE.BIN/
 *.lnk
 
 .gradle
+/gradle.properties
 build/
 
 # Ignore Gradle GUI config

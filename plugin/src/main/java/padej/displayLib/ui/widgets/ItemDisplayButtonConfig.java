@@ -45,7 +45,7 @@ public class ItemDisplayButtonConfig {
     private float soundPitch = 1.0f;
     private double horizontalTolerance = 0.06;
     private double verticalTolerance = 0.06;
-    private ItemMeta itemMeta;
+    private ItemStack itemStack;
     private Vector3f translation;
     private Transformation hoveredTransformation;
     private int hoveredTransformationDuration;
@@ -143,11 +143,22 @@ public class ItemDisplayButtonConfig {
         return this;
     }
 
+    public ItemDisplayButtonConfig setItemStack(ItemStack item) {
+        this.material = item.getType();
+        this.itemStack = item.clone();
+        return this;
+    }
+
+    public ItemStack createItemStack() {
+        return itemStack == null ? new ItemStack(material) : itemStack.clone();
+    }
+
     public ItemDisplayButtonConfig setItemMeta(ItemMetaModifier modifier) {
-        ItemStack tempItem = new ItemStack(material);
-        ItemMeta meta = tempItem.getItemMeta();
+        ItemStack item = createItemStack();
+        ItemMeta meta = item.getItemMeta();
         if (meta != null) {
-            this.itemMeta = modifier.modify(meta);
+            item.setItemMeta(modifier.modify(meta));
+            itemStack = item;
         }
         return this;
     }
@@ -261,7 +272,7 @@ public class ItemDisplayButtonConfig {
     }
 
     public ItemMeta getItemMeta() {
-        return itemMeta;
+        return itemStack == null ? null : itemStack.getItemMeta();
     }
 
     public ItemDisplayButtonConfig setHoveredTransformation(Transformation transformation, int duration) {
